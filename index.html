@@ -700,19 +700,49 @@ try {
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
-// STUBS TEMPORALES — Se reemplazan en PASO 3.3 con lectura real desde Supabase
+// CONVIVENCIA AEC — integración real con las tablas `registros` y
+// `reconocimientos` de la app de Convivencia (Res. 1949-DGE-22, Anexo II).
+// La fórmula es la MISMA que usa Convivencia AEC, copiada de su código, para
+// que los dos sistemas muestren siempre lo mismo.
 // ════════════════════════════════════════════════════════════════════════════
-let convEventos = [];  // vacío por ahora - en PASO 3.3 leerá de tabla registros/reconocimientos de Convivencia AEC
-function notaConvivencia(alId, grado, periodo){ return null; }
-// Devuelve un objeto {cls, label} para evitar "undefined" en el render.
-// Se completará cuando se integre con Convivencia AEC.
-function convCalificacion(nota){ return {cls: '', label: '—'}; }
-function convEventosAlumno(alId, grado, periodo){ return []; }
+let convEventos = [];
 
-// ── Convivencia AEC: lectura real ───────────────────────────────────────────
-// Indexa faltas y reconocimientos por alumno. Son CONTEOS de hechos cargados
-// por los docentes, no una nota calculada: la nota de convivencia sigue
-// dependiendo de la fórmula de Convivencia AEC (notaConvivencia más arriba).
+// Cada falta equivale a N llamados de atención según su gravedad.
+// Un registro puede traer su propio `equiv` (ajustado con el Equipo Directivo);
+// si no lo trae, se usa este valor.
+const EQUIV_CONV = { leve: 1, moderada: 2, grave: 3 };
+
+// ⚠ Convivencia AEC guarda el período como P1…P5; el GEI usa el nombre largo.
+const PERIODO_A_CONV = {
+  'Primer Período':     'P1',
+  'Segundo Período':    'P2',
+  'Calificación Final': 'P3',
+  'Intensificación':    'P4',
+  'Acreditación':       'P5'
+};
+
+// Los tres ejes de la cultura del cuidado
+const EJES_CONV = {
+  SI: 'Cuidado de sí mismo',
+  OT: 'Cuidado del otro',
+  EN: 'Cuidado del entorno'
+};
+
+// Escala institucional del AEC: 0–4 llamados Muy bueno · 5–9 Bueno · 10 o más Regular
+function valorarLlamados(ll){
+  if(ll >= 10) return 'Regular';
+  if(ll >= 5)  return 'Bueno';
+  return 'Muy bueno';
+}
+function colorValoracion(v){
+  return v === 'Regular' ? '#a34434' : v === 'Bueno' ? '#8a6d2f' : '#2e5e3f';
+}
+// Enero y febrero pertenecen al ciclo lectivo del año anterior (igual que en Convivencia)
+function anoEscolarActual(){
+  const h = new Date(), m = h.getMonth() + 1;
+  return String(m <= 2 ? h.getFullYear() - 1 : h.getFullYear());
+}
+
 function indexarConvivencia(){
   convPorAlumno = {};
   const add = (alId, clave, item) => {
@@ -724,18 +754,157 @@ function indexarConvivencia(){
   (convReconocimientos || []).forEach(r => add(r.alumno_id, 'reconocimientos', r));
 }
 
-// Devuelve {faltas, reconocimientos} de un alumno. Si se pasa `periodo` y los
-// registros traen ese campo con el mismo formato que usa el GEI, filtra; si el
-// formato no coincide devuelve el ciclo completo en vez de un cero engañoso.
+// Faltas y reconocimientos de un alumno en un período del GEI.
 function convDeAlumno(alId, periodo){
   const base = convPorAlumno[alId] || {faltas:[], reconocimientos:[]};
-  if(!periodo) return base;
-  const coincide = x => String(x.periodo || '') === String(periodo);
-  const f = base.faltas.filter(coincide);
-  const r = base.reconocimientos.filter(coincide);
-  const hayAlguno = (base.faltas.length + base.reconocimientos.length) > 0;
-  const filtroSirve = (f.length + r.length) > 0 || !hayAlguno;
-  return filtroSirve ? {faltas:f, reconocimientos:r} : base;
+  const pConv = PERIODO_A_CONV[periodo];
+  const ano = anoEscolarActual();
+  const sirve = x => String(x.ano_escolar || ano) === ano
+                  && (!pConv || String(x.periodo || '') === pConv);
+  return { faltas: base.faltas.filter(sirve), reconocimientos: base.reconocimientos.filter(sirve) };
+}
+
+// Llamados de atención acumulados: suma ponderada por gravedad.
+function sumarLlamados(faltas){
+  return faltas.reduce((s, r) => s + (Number(r.equiv) || EQUIV_CONV[r.gravedad] || 1), 0);
+}
+function llamadosConvivencia(alId, periodo){
+  return sumarLlamados(convDeAlumno(alId, periodo).faltas);
+}
+
+// Valoración de convivencia: "Muy bueno" | "Bueno" | "Regular".
+// Devuelve null sólo si el alumno no tiene ningún dato de convivencia cargado,
+// para poder distinguir "sin registros" de "Muy bueno por no tener faltas".
+function notaConvivencia(alId, grado, periodo){
+  const todo = convPorAlumno[alId];
+  if(!todo || (!todo.faltas.length && !todo.reconocimientos.length)) return null;
+  return valorarLlamados(llamadosConvivencia(alId, periodo));
+}
+function convCalificacion(valoracion){
+  if(!valoracion) return {cls:'', label:'—', color:'#999'};
+  return {cls:'', label: valoracion, color: colorValoracion(valoracion)};
+}
+
+// Valoración que el docente ajustó a mano en Convivencia, si existe.
+// La clave es exactamente la que arma Convivencia: alumnoId + "_" + P# + "_" + eje.
+function valoracionManual(alId, periodo, aspecto){
+  const p = PERIODO_A_CONV[periodo];
+  if(!p) return null;
+  return convValoraciones[alId + '_' + p + '_' + aspecto] || null;
+}
+
+// Nombre de quien dejó el ajuste, buscado entre los usuarios ya cargados.
+function nombreDeUsuario(uid){
+  if(!uid) return '';
+  const u = (docentes || []).find(d => String(d.id) === String(uid));
+  return u ? (u.nombre || u.email || '') : '';
+}
+
+// Desglose por los tres ejes, como la pestaña "Informe GEI" de Convivencia.
+// Si el docente ajustó la valoración de un eje, manda la ajustada, no la fórmula.
+function ejesConvivencia(alId, periodo){
+  const faltas = convDeAlumno(alId, periodo).faltas;
+  const out = {};
+  Object.keys(EJES_CONV).forEach(k => {
+    const del = faltas.filter(r => String(r.aspecto || '') === k);
+    const ll = sumarLlamados(del);
+    const sugerida = valorarLlamados(ll);
+    const man = valoracionManual(alId, periodo, k);
+    out[k] = {
+      llamados: ll,
+      sugerida,
+      valoracion: man ? man.valoracion : sugerida,
+      ajustada: !!man && man.valoracion !== sugerida,
+      ajustadaPor: man ? nombreDeUsuario(man.userId) : '',
+      ajustadaEn: man ? (man.cuando || '') : '',
+      grave: del.some(r => r.gravedad === 'grave'),
+      moderada: del.some(r => r.gravedad === 'moderada')
+    };
+  });
+  return out;
+}
+
+// ¿Algún eje de este alumno tiene la valoración ajustada a mano?
+function hayAjusteConvivencia(alId, periodo){
+  const e = ejesConvivencia(alId, periodo);
+  return Object.keys(e).some(k => e[k].ajustada);
+}
+function convEventosAlumno(alId, grado, periodo){ return []; }
+
+// Lee las valoraciones ajustadas desde `app_state`, donde ya las guarda
+// Convivencia AEC. No crea ni escribe nada: el GEI sólo mira.
+// Una fila por usuario → se juntan todas y gana la guardada más tarde.
+async function cargarValoracionesDeAppState(){
+  convValoraciones = {};
+
+  // Guarda un ajuste sólo si es más nuevo que el que ya teníamos.
+  let fuentes = 0;
+  const poner = (clave, valoracion, userId, cuando) => {
+    if(!clave || typeof valoracion !== 'string' || !valoracion) return;
+    const ya = convValoraciones[clave];
+    if(ya && String(ya.cuando || '') > String(cuando || '')) return;
+    convValoraciones[clave] = { valoracion, userId, cuando: cuando || '' };
+  };
+
+  // ── Camino 1: la vista `valoraciones_convivencia_v` ───────────────────────
+  // Es una ventana de sólo lectura sobre app_state: deja ver los ajustes de
+  // TODOS los docentes sin exponer el resto del blob de cada uno.
+  try {
+    const v = await leerTodo('valoraciones_convivencia_v',
+      'user_id, updated_at, alumno_id, periodo_id, aspecto, valoracion',
+      { orden: ['user_id', 'alumno_id', 'periodo_id', 'aspecto'] });
+    (v || []).forEach(f => {
+      poner(f.alumno_id + '_' + f.periodo_id + '_' + f.aspecto,
+            f.valoracion, f.user_id, f.updated_at);
+    });
+    fuentes = (v || []).length;
+    console.log('✓ Convivencia: ' + Object.keys(convValoraciones).length
+      + ' valoración(es) ajustada(s) a mano, leídas de la vista '
+      + 'valoraciones_convivencia_v (' + fuentes + ' fila(s))');
+    return;
+  } catch(e){
+    console.log('ℹ No está la vista valoraciones_convivencia_v; leo app_state directo.');
+  }
+
+  // ── Camino 2: app_state directo ───────────────────────────────────────────
+  // Sin la vista, RLS normalmente deja ver sólo la fila del usuario logueado,
+  // así que acá se ven los ajustes propios pero no los de los demás.
+  let filas = null;
+  try {
+    // Sólo el sub-objeto `overrides`, para no arrastrar el blob completo.
+    filas = await leerTodo('app_state',
+      'user_id, updated_at, overrides:data->overrides', { orden: ['user_id'] });
+  } catch(e){
+    try {
+      const crudo = await leerTodo('app_state',
+        'user_id, updated_at, data', { orden: ['user_id'] });
+      filas = (crudo || []).map(f => ({
+        user_id: f.user_id,
+        updated_at: f.updated_at,
+        overrides: (f.data && f.data.overrides) || null
+      }));
+    } catch(e2){
+      console.warn('⚠ No se pudo leer app_state (valoraciones de convivencia):', e2.message);
+      return;
+    }
+  }
+
+  let conAjustes = 0;
+  (filas || []).forEach(f => {
+    const ov = f.overrides;
+    if(!ov || typeof ov !== 'object') return;
+    const antes = Object.keys(convValoraciones).length;
+    Object.keys(ov).forEach(clave => poner(clave, ov[clave], f.user_id, f.updated_at));
+    if(Object.keys(convValoraciones).length > antes) conAjustes++;
+  });
+
+  console.log('✓ Convivencia: ' + Object.keys(convValoraciones).length
+    + ' valoración(es) ajustada(s) a mano, de ' + conAjustes + ' usuario(s), '
+    + 'sobre ' + (filas || []).length + ' fila(s) de app_state');
+  if((filas || []).length <= 1){
+    console.log('ℹ Se leyó 1 fila o ninguna de app_state. Los ajustes de otros '
+      + 'docentes no se ven: creá la vista con crear_vista_valoraciones.sql.');
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -774,6 +943,12 @@ let aps        = ls("aps",APS_DEFAULT);
 let convRegistros        = [];
 let convReconocimientos  = [];
 let convPorAlumno        = {};   // { alumnoId: {faltas:[], reconocimientos:[]} }
+// Valoraciones que el docente ajustó a mano en Convivencia AEC.
+// Convivencia las guarda dentro de `app_state.data.overrides`, con la clave
+// alumnoId_P#_eje (tal cual las escribe su pestaña "Informe GEI").
+// Acá se juntan las de TODOS los usuarios: gana la más reciente por updated_at.
+// { clave: {valoracion, userId, cuando} }
+let convValoraciones     = {};
 let apsLocal   = JSON.parse(JSON.stringify(aps));
 let areaEdActual = Object.keys(aps)[0];
 let nextId     = ls("nextId",1);
@@ -2032,19 +2207,27 @@ function renderAlumnos(){
   let html='<table><thead><tr><th style="width:35px">Nº</th><th>Apellido y Nombre</th>'
     +'<th class="center" title="Promedio general del período, sobre las materias que tienen notas cargadas">Promedio</th>'
     +'<th class="center" title="Materias con notas cargadas en este período, sobre el total del grado">Materias</th>'
-    +'<th class="center" title="Faltas registradas en Convivencia AEC">Faltas</th>'
-    +'<th class="center" title="Reconocimientos registrados en Convivencia AEC">Reconoc.</th>'
+    +'<th class="center" title="Llamados de atención acumulados en Convivencia AEC. Una falta leve suma 1, moderada 2 y grave 3.">Llamados</th>'
+    +'<th class="center" title="Valoración del AEC: 0 a 4 llamados Muy bueno · 5 a 9 Bueno · 10 o más Regular">Convivencia</th>'
+    +'<th class="center" title="Reconocimientos del proyecto Sembrando Virtudes">Reconoc.</th>'
     +'<th style="width:200px"></th></tr></thead><tbody>';
   fils.forEach((al,i)=>{
     const ac = resumenAcademico(al.id, al.grado, periodoActual);
     const cv = convDeAlumno(al.id, periodoActual);
-    const nF = cv.faltas.length, nR = cv.reconocimientos.length;
+    const ll = sumarLlamados(cv.faltas);
+    const val = notaConvivencia(al.id, al.grado, periodoActual);
+    const nR = cv.reconocimientos.length;
     html+=`<tr>
       <td class="center" style="color:var(--text3)">${i+1}</td>
       <td><strong>${escH(al.nombre)}</strong>${badgesInclusion(al)}</td>
       <td class="center"><span class="nota-badge ${notaCls(ac.promedio)}">${formatN(ac.promedio)}</span></td>
       <td class="center" style="font-size:12px;color:var(--text2)">${ac.conNotas}<span style="color:var(--text3)">/${ac.totalMaterias}</span></td>
-      <td class="center" style="color:${nF>0?'var(--red)':'var(--text3)'};font-weight:${nF>0?'700':'400'}">${nF||'—'}</td>
+      <td class="center" style="color:${ll>0?'var(--red)':'var(--text3)'};font-weight:${ll>0?'700':'400'}" title="${cv.faltas.length} falta${cv.faltas.length===1?'':'s'} registrada${cv.faltas.length===1?'':'s'}">${ll||'—'}</td>
+      <td class="center">${val
+        ? `<span class="badge" style="background:${colorValoracion(val)};color:#fff;font-size:10px">${val}</span>${
+            hayAjusteConvivencia(al.id, periodoActual)
+              ? ' <span title="Un docente ajustó a mano la valoración de algún eje. Mirá el detalle con el botón Notas." style="color:#8a6d2f;font-weight:700;cursor:help">✎</span>' : ''}`
+        : '<span style="color:var(--text3);font-size:11px">sin registros</span>'}</td>
       <td class="center" style="color:${nR>0?'var(--green)':'var(--text3)'};font-weight:${nR>0?'700':'400'}">${nR||'—'}</td>
       <td class="center"><button class="btn btn-outline btn-xs" onclick="verPlanillaAlumno('${al.id}')" title="Ver todas las notas del año de este alumno">📋 Notas</button> ${esAdminDirCoord() ? `
         <button class="btn btn-outline btn-xs" onclick="editarAlumno('${al.id}')" title="Editar nombre/grado">✏️</button>
@@ -2206,17 +2389,40 @@ function verPlanillaAlumno(alId){
   if(!hubo) h = `<div class="empty" style="padding:20px">${escH(al.nombre)} todavía no tiene notas cargadas en ${g} grado.</div>`;
 
   // Detalle de convivencia del alumno (hechos registrados, sin nota calculada)
-  const cv = convDeAlumno(alId);
+  const cv = convDeAlumno(alId, periodoActual);
   let hc = '';
   if(cv.faltas.length || cv.reconocimientos.length){
+    const ll = sumarLlamados(cv.faltas);
+    const val = valorarLlamados(ll);
+    const ejes = ejesConvivencia(alId, periodoActual);
     const fecha = x => x.fecha ? new Date(String(x.fecha).slice(0,10) + 'T00:00:00').toLocaleDateString('es-AR') : '';
     const fila = (x, color, txt) =>
       `<div style="padding:3px 0"><span style="color:var(--text3)">${fecha(x)}</span> <span style="color:${color}">●</span> ${escH(txt)}</div>`;
+    const filasEjes = Object.keys(EJES_CONV).map(k => {
+      const e = ejes[k];
+      const nota = e.ajustada
+        ? `<span style="color:#8a6d2f">✎ ajustada por ${escH(e.ajustadaPor || 'el docente')}</span> <span style="color:var(--text3)">(la fórmula daba ${e.sugerida})</span>`
+        : (e.grave ? 'incluye falta grave' : e.moderada ? 'incluye falta moderada' : '');
+      return `<tr><td style="font-size:12px">${EJES_CONV[k]}</td>
+        <td class="center" style="font-size:12px">${e.llamados || '—'}</td>
+        <td class="center"><span class="badge" style="background:${colorValoracion(e.valoracion)};color:#fff;font-size:10px">${e.valoracion}</span></td>
+        <td style="font-size:11px;color:var(--text2)">${nota}</td></tr>`;
+    }).join('');
     hc = `<div style="padding:12px 14px;border-top:1px solid var(--line)">
-      <div style="font-weight:700;margin-bottom:6px">Convivencia · ${cv.faltas.length} falta(s) · ${cv.reconocimientos.length} reconocimiento(s)</div>
-      <div style="font-size:12px;max-height:220px;overflow:auto">
+      <div style="font-weight:700;margin-bottom:8px">Convivencia · ${escH(periodoActual)}
+        <span class="badge" style="background:${colorValoracion(val)};color:#fff;margin-left:6px">${val}</span>
+        <span style="font-weight:400;font-size:12px;color:var(--text2);margin-left:6px">${ll} llamado${ll===1?'':'s'} de atención · ${cv.reconocimientos.length} reconocimiento${cv.reconocimientos.length===1?'':'s'}</span>
+      </div>
+      <table style="font-size:12px;margin-bottom:10px"><thead><tr>
+        <th>Eje de la cultura del cuidado</th><th class="center">Llamados</th><th class="center">Valoración</th><th></th>
+      </tr></thead><tbody>${filasEjes}</tbody></table>
+      <div style="font-size:12px;max-height:200px;overflow:auto">
         ${cv.faltas.map(f => fila(f, 'var(--red)', (f.gravedad ? '[' + f.gravedad + '] ' : '') + (f.texto || f.cat || 'Falta'))).join('')}
         ${cv.reconocimientos.map(r => fila(r, 'var(--green)', (r.virtud_nombre || 'Reconocimiento') + (r.ejemplo ? ' — ' + r.ejemplo : ''))).join('')}
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:8px">
+        Escala del AEC: 0 a 4 llamados Muy bueno · 5 a 9 Bueno · 10 o más Regular.
+        Una falta leve suma 1 llamado, moderada 2 y grave 3.
       </div></div>`;
   }
   cont.innerHTML = h + hc;
@@ -3390,8 +3596,8 @@ function renderInformeAlumnoLegacy(el, al){
   PERIODOS.forEach(p=>{
     const evsConv=convEventosAlumno(al.id,g,p);
     if(!evsConv.length)return;
-    const nota=notaConvivencia(al.id,g,p);const cal=convCalificacion(nota);
-    html+=`<div style="margin-top:6px"><strong>${p}</strong> — Nota: <span class="nota-badge ${notaCls(nota)}">${formatN(nota)}</span> <span class="badge ${cal.cls}">${cal.label}</span></div>`;
+    const valConv=notaConvivencia(al.id,g,p);const llConv=llamadosConvivencia(al.id,p);
+    html+=`<div style="margin-top:6px"><strong>${p}</strong> — Convivencia: <span class="badge" style="background:${colorValoracion(valConv)};color:#fff">${valConv||'sin registros'}</span> <span style="font-size:12px;color:var(--text2)">${llConv} llamado${llConv===1?'':'s'} de atención</span></div>`;
     html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Tipo</th><th style="padding:3px 8px">Categoría</th><th style="padding:3px 8px">Descripción</th></tr></thead><tbody>`;
     evsConv.forEach(e=>{
       const ti=CONV_TIPOS.find(t=>t.id===e.tipo)||CONV_TIPOS[0];
@@ -4966,6 +5172,11 @@ async function cargarDatosDesdeSupabase(){
       convReconocimientos = [];
       console.warn('⚠ No se pudieron leer reconocimientos:', e.message);
     }
+    // Valoraciones ajustadas a mano en la pestaña "Informe GEI" de Convivencia.
+    // Convivencia las guarda en `app_state`, una fila por usuario, dentro del
+    // JSON `data.overrides`. Se leen TODAS las filas y se juntan; si dos
+    // usuarios ajustaron el mismo eje, gana la fila guardada más tarde.
+    await cargarValoracionesDeAppState();
     indexarConvivencia();
 
     // Resumen en consola y header
