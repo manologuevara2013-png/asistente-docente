@@ -4480,7 +4480,7 @@ async function cargarDatosDesdeSupabase(){
       evaluaciones = (evalsDB || []).map(e => ({
         id:          e.id,
         materia:     e.materia,
-        grado:       e.grado,
+        grado:       gradoAUI(e.grado),
         periodo:     e.periodo,
         tipo:        e.tipo,
         subtipo:     e.subtipo,
