@@ -4121,7 +4121,8 @@ async function cargarMisCasosSoe(){
     const btnTab = document.getElementById('btnTabMisCasosSoe');
     const badge = document.getElementById('badgeMisCasosSoe');
     if(btnTab){
-      btnTab.style.display = (misAsignaciones.some(a => ['titular','materia'].includes(a.tipo_asignacion))) ? '' : 'none';
+      // Solo mostrar la tab SOE si el docente TIENE casos asignados
+      btnTab.style.display = (misCasosSoe.length > 0) ? '' : 'none';
     }
     if(badge){
       const pendientes = misCasosSoe.filter(c => c.estado !== 'cerrado').length;
