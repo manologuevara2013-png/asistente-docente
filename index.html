@@ -593,6 +593,7 @@ let usuarioLog = null;
 let usuarioActual = null;
 let misAsignaciones = [];  // filas de docente_asignaciones del usuario logueado (PASO 3.4c)
 let misCasosSoe = [];       // casos SOE donde el docente está involucrado (PASO SOE colab)
+let soeOrientacion = {};    // { alumno_id: {area, orientacion, actualizada} } — chip SOE del listado
 
 try {
   if (window.supabase && window.supabase.createClient) {
@@ -4053,13 +4054,84 @@ function gradoADB(gradoUI){
   return m ? m[1] + 'º grado' : gradoUI;
 }
 
-// Badge visual CUD / DAI / PPI para la tabla de alumnos
+// Área del SOE en versión corta, para que el chip no ocupe media columna.
+const SOE_AREA_CORTA = {
+  'academico_psicopedagogico': 'Acad.',
+  'vocacional':                'Voc.',
+  'emocional_convivencial':    'Emoc.',
+  'familia_docentes':          'Fam.'
+};
+
+// Badge visual CUD / DAI / PPI / SOE para la tabla de alumnos
 function badgesInclusion(al){
   const items = [];
   if(al.tiene_cud) items.push('<span title="Certificado Único de Discapacidad" style="display:inline-block;background:#2e5e3f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">CUD</span>');
   if(al.tiene_dai) items.push('<span title="Docente de Apoyo a la Inclusión" style="display:inline-block;background:#1d3a5f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">DAI</span>');
   if(al.tiene_ppi) items.push('<span title="Proyecto Pedagógico Individual" style="display:inline-block;background:#c9b06a;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">PPI</span>');
+  // Chip SOE: el alumno está en seguimiento del Servicio de Orientación Escolar.
+  // Muestra solo el área resumida; el detalle útil (cómo trabajar con él en el
+  // aula) está detrás del clic. Nunca el motivo ni el legajo.
+  const soe = soeOrientacion[al.id];
+  if(soe){
+    const corta = SOE_AREA_CORTA[soe.area] || '';
+    const tieneTexto = !!(soe.orientacion && soe.orientacion.trim());
+    items.push(`<span onclick="verOrientacionSoe('${al.id}')"
+      title="${tieneTexto ? 'En seguimiento del SOE — tocá para ver las indicaciones para el aula' : 'En seguimiento del SOE — consultá con la psicopedagoga'}"
+      style="display:inline-block;background:#6a3b8a;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;margin-left:4px;font-weight:700;cursor:pointer">SOE${corta ? ' · ' + corta : ''}${tieneTexto ? ' 💡' : ''}</span>`);
+  }
   return items.join('');
+}
+
+// Trae, para los alumnos de los grados del docente logueado, qué chicos están
+// en seguimiento del SOE y la orientación pedagógica que la psicopedagoga
+// escribió para el aula. La función de Supabase devuelve solo esos tres
+// campos: no expone motivo, entradas ni adjuntos del caso.
+async function cargarOrientacionSoe(){
+  soeOrientacion = {};
+  if(!sb || !usuarioActual) return;
+  try {
+    const { data, error } = await sb.rpc('soe_orientacion_mis_alumnos');
+    if(error){ console.warn('⚠ No se pudo leer la orientación del SOE:', error.message); return; }
+    (data || []).forEach(r => {
+      soeOrientacion[r.alumno_id] = {
+        area: r.area,
+        orientacion: r.orientacion || '',
+        actualizada: r.actualizada || null
+      };
+    });
+    console.log('✓ Alumnos en seguimiento del SOE visibles para mí:', Object.keys(soeOrientacion).length);
+  } catch(e){ console.warn('⚠ Error cargando orientación SOE:', e); }
+}
+
+// Modal con la indicación pedagógica. Es lo único del caso que llega acá.
+function verOrientacionSoe(alumnoId){
+  const al = (alumnos || []).find(a => a.id === alumnoId);
+  const soe = soeOrientacion[alumnoId];
+  if(!soe) return;
+  const areaLarga = (typeof AREAS_SOE !== 'undefined' && AREAS_SOE[soe.area]) ? AREAS_SOE[soe.area] : soe.area;
+  const texto = (soe.orientacion || '').trim();
+  const html = `<div class="modal-overlay" onclick="if(event.target===this)this.remove()">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-head" style="background:#6a3b8a"><h3>🧭 En seguimiento del SOE</h3><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body">
+        <p style="font-size:13px;margin-bottom:4px"><strong>${escH(al ? al.nombre : 'Alumno')}</strong>${al ? ' · ' + escH(al.grado) : ''}</p>
+        <p style="font-size:12px;color:#6b7280;margin-bottom:14px">Área: ${escH(areaLarga)}</p>
+        ${texto
+          ? `<div style="background:#f0f7f2;border-left:4px solid #2e5e3f;padding:12px 14px;border-radius:5px;font-size:13px;line-height:1.6;color:#1b4d2b">
+               <strong style="display:block;margin-bottom:6px">Indicaciones para el aula</strong>
+               ${escH(texto).replace(/\n/g,'<br>')}
+             </div>
+             ${soe.actualizada ? `<div style="font-size:11px;color:#6b7280;margin-top:6px">Actualizada: ${fechaAR(soe.actualizada)}</div>` : ''}`
+          : `<div style="background:#fff8e6;border-left:4px solid #c9a040;padding:12px 14px;border-radius:5px;font-size:13px;line-height:1.6;color:#92400e">
+               Todavía no hay indicaciones cargadas para el aula. Si necesitás saber cómo acompañar a este alumno, consultá con la psicopedagoga del grado.
+             </div>`}
+        <p style="font-size:11px;color:#6b7280;margin-top:14px;line-height:1.5">El motivo del caso, las intervenciones y los informes externos quedan en el equipo del SOE. Si necesitás más contexto para trabajar con este chico, hablalo con la psicopedagoga o con Dirección.</p>
+      </div>
+      <div class="modal-foot" style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end">
+        <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Cerrar</button>
+      </div>
+    </div></div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
 }
 
 // Actualiza el badge de conexión del header.
@@ -4551,6 +4623,10 @@ async function cargarDatosDesdeSupabase(){
         ev._notaIds[n.alumno_id] = n.id;
       });
     }
+
+    // 6. SOE — qué alumnos de mis grados están en seguimiento y con qué
+    //    orientación pedagógica para el aula (chip "SOE" del listado).
+    await cargarOrientacionSoe();
 
     // Resumen en consola y header
     const nAl = alumnos.length;
