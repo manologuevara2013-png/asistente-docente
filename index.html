@@ -451,6 +451,8 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
           <option value="solicitado">Solicitado (pendiente)</option>
           <option value="abierto">Abierto</option>
           <option value="en_proceso">En proceso</option>
+          <option value="en_seguimiento">En seguimiento</option>
+          <option value="derivado">Derivado</option>
           <option value="cerrado">Cerrado</option>
         </select>
         <select id="filtroAreaMisCasosSoe" onchange="renderMisCasosSoe()" class="input input-sm">
@@ -464,7 +466,7 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
     </div>
     <div class="card-body">
       <div style="background:#fff3e6;border-left:4px solid #d97706;padding:10px 14px;border-radius:4px;margin-bottom:12px;font-size:13px;color:#92400e">
-        ℹ️ Acá ves los casos SOE donde participás como docente involucrado. Las entradas que ves son solo las que Dirección o la Psicopedagoga eligieron compartir. Podés escribir observaciones para aportar al caso.
+        ℹ️ Acá ves los casos SOE que derivaste y aquellos en los que te sumaron como docente involucrado. De cada caso ves <strong>únicamente las entradas que la psicopedagoga asignada autorizó, en acuerdo con Dirección</strong>. Podés aportar tus observaciones de aula; el legajo completo, los adjuntos y las intervenciones privadas del SOE quedan en el equipo profesional.
       </div>
       <div id="listaMisCasosSoe"></div>
     </div>
@@ -4147,7 +4149,11 @@ async function cargarMisAsignaciones(){
       console.warn('⚠ No se pudieron leer asignaciones (docente_asignaciones):', error.message);
       return;
     }
-    misAsignaciones = data || [];
+    // La tabla tiene grados en dos formatos según cuándo se cargó la fila
+    // ("7º grado" las viejas, "7°" las nuevas). Normalizamos al formato de la UI
+    // para que soyTitularDe(), misGradosVisibles() y los selectores coincidan
+    // con el grado de los alumnos.
+    misAsignaciones = (data || []).map(a => ({ ...a, grado: gradoAUI(a.grado) }));
     console.log('✓ Asignaciones cargadas:', misAsignaciones.length, 'fila(s)');
     if(misAsignaciones.length){
       console.table(misAsignaciones.map(a => ({
@@ -4459,9 +4465,11 @@ async function cargarDatosDesdeSupabase(){
       console.warn('⚠ No se pudieron leer todas las asignaciones:', errAs.message);
       window._todasLasAsignaciones = [];
     } else {
-      window._todasLasAsignaciones = asignacionesDB || [];
+      // Mismo criterio que en cargarMisAsignaciones: grado normalizado a "7°"
+      const asignacionesNorm = (asignacionesDB || []).map(a => ({ ...a, grado: gradoAUI(a.grado) }));
+      window._todasLasAsignaciones = asignacionesNorm;
       const porEmail = {};
-      (asignacionesDB || []).forEach(a => {
+      asignacionesNorm.forEach(a => {
         if(!porEmail[a.email]) porEmail[a.email] = [];
         porEmail[a.email].push(a);
       });
@@ -4594,17 +4602,37 @@ const AREAS_SOE = {
 };
 
 const ESTADOS_SOE = {
-  'solicitado':  {label: 'Solicitado (pendiente)', color: '#d97706'},
-  'abierto':     {label: 'Abierto',                color: '#2e5e3f'},
-  'en_proceso':  {label: 'En proceso',             color: '#1d3a5f'},
-  'cerrado':     {label: 'Cerrado',                color: '#6b7280'}
+  'solicitado':     {label: 'Solicitado (pendiente)', color: '#d97706'},
+  'abierto':        {label: 'Abierto',                color: '#2e5e3f'},
+  'en_proceso':     {label: 'En proceso',             color: '#1d3a5f'},
+  'en_seguimiento': {label: 'En seguimiento',         color: '#1d3a5f'},
+  'derivado':       {label: 'Derivado',               color: '#6a3b8a'},
+  'cerrado':        {label: 'Cerrado',                color: '#6b7280'}
 };
 
 const PRIORIDADES_SOE = {
-  'baja':   {label: 'Baja',   color: '#6b7280'},
-  'media':  {label: 'Media',  color: '#d97706'},
-  'alta':   {label: 'Alta',   color: '#a34434'}
+  'baja':    {label: 'Baja',    color: '#6b7280'},
+  'media':   {label: 'Media',   color: '#d97706'},
+  'alta':    {label: 'Alta',    color: '#a34434'},
+  'urgente': {label: 'Urgente', color: '#8c1d12'}
 };
+
+// Formatea una fecha de Supabase para mostrar en Argentina.
+// Las columnas tipo `date` llegan como "2026-12-03" y new Date() las lee en UTC,
+// lo que hacía que se mostrara el día anterior. Esto lo evita.
+function fechaAR(valor, conHora){
+  if(!valor) return '—';
+  const s = String(valor);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){
+    const [a,m,d] = s.split('-');
+    return `${d}/${m}/${a}`;
+  }
+  const dt = new Date(s);
+  if(isNaN(dt.getTime())) return '—';
+  return conHora
+    ? dt.toLocaleString('es-AR', {dateStyle:'short', timeStyle:'short'})
+    : dt.toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'});
+}
 
 // ─── Modal: Derivar al SOE ───────────────────────────────────────────────────
 function abrirModalDerivarSOE(alumnoId){
@@ -4710,7 +4738,10 @@ async function enviarDerivacionSOE(alumnoId){
       prioridad: prioridad,
       confidencial: confidencial,
       abierto_por: usuarioActual.id,
-      fecha_apertura: new Date().toISOString()
+      // El docente que deriva queda como involucrado: es lo que después le permite
+      // seguir el caso desde esta tab y ver las entradas que el SOE le autorice.
+      docentes_involucrados: [usuarioActual.email],
+      fecha_apertura: new Date().toISOString().slice(0,10)
     }).select().single();
 
     if(error) throw error;
@@ -4763,7 +4794,7 @@ function renderMisCasosSoe(){
     const nombreAl = al ? al.nombre + ' · ' + al.grado : '(alumno)';
     const est = ESTADOS_SOE[c.estado] || {label: c.estado, color: '#6b7280'};
     const pri = PRIORIDADES_SOE[c.prioridad] || {label: c.prioridad, color: '#6b7280'};
-    const fecha = new Date(c.updated_at || c.created_at).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'});
+    const fecha = fechaAR(c.updated_at || c.created_at);
     html += `<tr>
       <td><strong>${escH(nombreAl)}</strong></td>
       <td>${AREAS_SOE[c.area] || c.area}</td>
@@ -4786,15 +4817,18 @@ async function abrirDetalleCasoSoe(casoId){
   const est = ESTADOS_SOE[c.estado] || {label: c.estado, color: '#6b7280'};
   const pri = PRIORIDADES_SOE[c.prioridad] || {label: c.prioridad, color: '#6b7280'};
 
-  // Leer entradas del caso (RLS filtra: solo las visibles)
+  // Leer SOLO las entradas autorizadas por la psicopedagoga asignada (en acuerdo
+  // con Dirección). El filtro va en la consulta y además se repite en el cliente:
+  // el docente nunca tiene que ver una entrada privada del equipo SOE.
   let entradas = [];
   try {
     const { data, error } = await sb.from('casos_soe_entradas')
       .select('id, caso_id, fecha, tipo, participantes, descripcion, acuerdos, proxima_accion, proxima_fecha, registrado_por, registrado_en, visible_para_docente')
       .eq('caso_id', casoId)
+      .eq('visible_para_docente', true)
       .order('registrado_en', { ascending: true });
     if(error){ console.warn('Error leyendo entradas:', error.message); }
-    else entradas = data || [];
+    else entradas = (data || []).filter(e => e.visible_para_docente === true);
   } catch(e){ console.warn(e); }
 
   const overlay = document.createElement('div');
@@ -4809,22 +4843,27 @@ async function abrirDetalleCasoSoe(casoId){
         <div style="background:#f3f4f6;padding:12px;border-radius:6px;margin-bottom:14px;font-size:13px">
           <div><strong>Área:</strong> ${AREAS_SOE[c.area] || c.area}</div>
           <div><strong>Estado:</strong> <span class="badge" style="background:${est.color};color:#fff">${est.label}</span> &nbsp; <strong>Prioridad:</strong> <span class="badge" style="background:${pri.color};color:#fff">${pri.label}</span></div>
-          <div><strong>Fecha apertura:</strong> ${new Date(c.fecha_apertura || c.created_at).toLocaleDateString('es-AR')}</div>
+          <div><strong>Fecha apertura:</strong> ${fechaAR(c.fecha_apertura || c.created_at)}</div>
           <div style="margin-top:6px"><strong>Motivo de apertura:</strong><br><span style="color:#374151">${escH(c.motivo_apertura || '')}</span></div>
+          ${c.estado === 'cerrado' && c.motivo_cierre ? `<div style="margin-top:8px;padding:8px 10px;background:#fff;border-left:3px solid #6b7280;border-radius:4px">
+            <strong>${/^DESCARTADA:/i.test(c.motivo_cierre) ? 'Solicitud descartada por el SOE' : 'Motivo de cierre'}:</strong><br>
+            <span style="color:#374151">${escH(c.motivo_cierre.replace(/^DESCARTADA:\s*/i,''))}</span>
+            ${c.fecha_cierre ? `<div style="font-size:11px;color:#6b7280;margin-top:4px">${fechaAR(c.fecha_cierre)}</div>` : ''}
+          </div>` : ''}
         </div>
 
         <h4 style="margin:12px 0 8px;color:#374151">💬 Seguimiento del caso</h4>
-        <div style="font-size:11px;color:#6b7280;margin-bottom:10px">Solo ves las entradas que Dirección/Psicopedagoga eligieron compartir con vos.</div>
+        <div style="font-size:11px;color:#6b7280;margin-bottom:10px">Ves únicamente las entradas que la psicopedagoga asignada autorizó para este caso, en acuerdo con Dirección. El resto del legajo y los adjuntos quedan reservados al equipo SOE.</div>
 
         <div id="listaEntradasCaso" style="max-height:340px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:4px;padding:8px">
-          ${entradas.length === 0 ? '<div style="padding:20px;text-align:center;color:#6b7280;font-size:13px">Todavía no hay entradas compartidas en este caso.</div>' : entradas.map(ent => `
-            <div style="border-left:3px solid ${ent.visible_para_docente ? '#2e5e3f' : '#d97706'};padding:8px 12px;margin-bottom:8px;background:#fafafa;border-radius:4px">
+          ${entradas.length === 0 ? '<div style="padding:20px;text-align:center;color:#6b7280;font-size:13px">Todavía no hay información compartida en este caso. Cuando la psicopedagoga autorice una entrada, la vas a ver acá.</div>' : entradas.map(ent => `
+            <div style="border-left:3px solid #2e5e3f;padding:8px 12px;margin-bottom:8px;background:#fafafa;border-radius:4px">
               <div style="font-size:11px;color:#6b7280">
-                ${new Date(ent.registrado_en || ent.fecha).toLocaleString('es-AR')} · ${escH(ent.tipo || 'observación')}
+                ${fechaAR(ent.registrado_en || ent.fecha, true)} · ${escH(ent.tipo || 'observación')}
               </div>
               <div style="margin-top:4px;font-size:13px;line-height:1.5">${escH(ent.descripcion || '').replace(/\n/g,'<br>')}</div>
               ${ent.acuerdos ? `<div style="margin-top:6px;font-size:12px;color:#374151"><strong>Acuerdos:</strong> ${escH(ent.acuerdos)}</div>` : ''}
-              ${ent.proxima_accion ? `<div style="font-size:12px;color:#374151"><strong>Próxima acción:</strong> ${escH(ent.proxima_accion)} ${ent.proxima_fecha ? '('+new Date(ent.proxima_fecha).toLocaleDateString('es-AR')+')' : ''}</div>` : ''}
+              ${ent.proxima_accion ? `<div style="font-size:12px;color:#374151"><strong>Próxima acción:</strong> ${escH(ent.proxima_accion)} ${ent.proxima_fecha ? '('+fechaAR(ent.proxima_fecha)+')' : ''}</div>` : ''}
             </div>
           `).join('')}
         </div>
@@ -4832,7 +4871,7 @@ async function abrirDetalleCasoSoe(casoId){
         ${c.estado !== 'cerrado' ? `
           <h4 style="margin:16px 0 8px;color:#374151">✏️ Agregar observación</h4>
           <div style="background:#eff6ff;border-left:4px solid #1d3a5f;padding:8px 12px;border-radius:4px;margin-bottom:10px;font-size:12px;color:#1e3a5f">
-            Tu observación quedará automáticamente visible para Dirección y Psicopedagoga.
+            Tu observación queda visible para la psicopedagoga asignada, Dirección y los demás docentes involucrados en este caso. Escribí lo que observaste en el aula, de forma concreta y objetiva.
           </div>
           <div class="form-row">
             <label>Tipo</label>
