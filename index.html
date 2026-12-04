@@ -169,6 +169,38 @@ input.nota-inp:focus{outline:2px solid var(--blue)}
 body.rol-docente .admin-only { display: none !important; }
 body.rol-docente .solo-lectura-banner { display: block !important; }
 .solo-lectura-banner { display:none; background:#FFF4D6; border-left:4px solid #C9A040; padding:10px 14px; margin:12px 0; border-radius:6px; font-size:13px; color:#5A4820; }
+
+/* ═══ PLANILLA COMPACTA (pestaña Alumnos) ═══════════════════════════════════
+   La tabla general usa padding 7-8px y badges de 36px, que para una grilla de
+   35 columnas la vuelve enorme. Acá se aprieta todo y se le da color para que
+   se lea de un vistazo. */
+.planilla{width:auto;border-collapse:separate;border-spacing:0;font-size:11px}
+.planilla th{padding:2px 3px;font-size:10px;line-height:1.1;font-weight:700;
+  color:#3c4a3c;background:#f1f4f1;border-bottom:1px solid #d8e0d8;text-align:center}
+.planilla td{padding:1px 2px;font-size:11px;border-bottom:1px solid #f0f2f0;text-align:center}
+.planilla .nota-badge{min-width:22px;padding:1px 3px;font-size:11px;border-radius:3px;font-weight:700}
+.planilla tbody tr:nth-child(even){background:#fbfcfb}
+.planilla tbody tr:hover{background:#eaf4ff}
+.planilla .col-ev{min-width:34px;width:34px}
+.planilla .fch{font-weight:400;color:#8a938a;font-size:9px;letter-spacing:-.2px}
+.planilla .gp1{background:#e4efe4;color:#24502f}
+.planilla .gp2{background:#e3ecf6;color:#1d4568}
+.planilla .prom{background:#f2f6f2;border-left:1px solid #cdd8cd;min-width:40px;width:40px}
+.planilla thead .prom{background:#dfe9df;color:#24502f}
+.planilla .sep{border-left:2px solid #bccabc}
+.planilla .vacio{color:#ccd2cc}
+.planilla .aus{display:inline-block;background:#ececec;color:#777;font-size:9px;
+  border-radius:3px;padding:0 3px;font-weight:700}
+/* Columna de nombres fija a la izquierda */
+.planilla .alu{position:sticky;left:0;z-index:2;background:#fff;text-align:left;
+  min-width:172px;max-width:172px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;padding-left:6px;font-size:11px}
+.planilla thead .alu{z-index:4;background:#f1f4f1}
+.planilla tbody tr:nth-child(even) .alu{background:#fbfcfb}
+.planilla tbody tr:hover .alu{background:#eaf4ff}
+.planilla .nro{color:#aab2aa;font-size:10px}
+.planilla-info{padding:7px 12px;font-size:11.5px;color:var(--text2);
+  border-bottom:1px solid var(--line);background:#fafbfa}
 </style>
 </head>
 <body>
@@ -211,6 +243,7 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-11-21</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <button id="btnRecargar" onclick="recargarDatos()" style="padding:6px 10px;background:#2e5e3f;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600" title="Recargar datos desde Supabase">🔄 Recargar</button>
@@ -226,7 +259,7 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
   <button onclick="showTab('informes')">📊 Informes</button>
   <button id="btnTabMisCasosSoe" onclick="showTab('misCasosSoe')" style="display:none">📥 Mis casos SOE <span id="badgeMisCasosSoe" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
   <button onclick="showTab('auditoria')">📋 Auditoría</button>
-  <button onclick="showTab('chat')">🤖 Asistente IA</button>
+  <button onclick="alert('🔒 Asistente IA en desarrollo con Claude Haiku.\n\nEstará disponible próximamente integrado con la plataforma institucional.')" style="opacity:0.6;cursor:help">🤖 Asistente IA 🔒</button>
   <button onclick="showTab('config')">⚙️ Config</button>
 </div>
 
@@ -364,6 +397,26 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
     </div>
     <div class="card-body" style="padding:0" id="alumnosLista"></div>
   </div>
+
+  <!-- PASO 4: Planilla completa de notas (solo lectura) -->
+  <div class="card">
+    <div class="card-head">
+      <h2 id="planillaTitulo">📋 Planilla de notas
+        <span style="font-weight:400;font-size:13px;color:var(--text2)">· año completo · sólo lectura</span>
+      </h2>
+      <div class="row">
+        <select id="planillaMateria" onchange="renderPlanillaGrado()"
+                style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;max-width:280px">
+          <option value="">— Elegí una materia —</option>
+        </select>
+        <button class="btn btn-outline btn-sm" id="btnVolverPlanillaCurso"
+                onclick="renderPlanillaGrado()" style="display:none">↩ Volver al curso</button>
+      </div>
+    </div>
+    <div class="card-body" style="padding:0;overflow-x:auto" id="planillaCont">
+      <div class="empty" style="padding:20px">Elegí una materia para ver la planilla completa del grado.</div>
+    </div>
+  </div>
 </div>
 
 <!-- ═══ TAB: DOCENTES ═══ -->
@@ -476,19 +529,13 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
 <!-- ═══ TAB: CHAT ═══ -->
 <div id="tab-chat" class="hidden">
   <div class="card">
-    <div class="card-head"><h2>🤖 Asistente IA — Claude Haiku</h2></div>
-    <div class="card-body">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:8px">Consultá sobre rendimiento de alumnos, notas, convivencia, o pedí que cargue datos. Funciona para todos los docentes logueados.</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-        <button class="btn btn-outline btn-sm" onclick="setSug('¿Cómo viene el rendimiento general del grado?')">📊 Rendimiento general</button>
-        <button class="btn btn-outline btn-sm" onclick="setSug('¿Qué alumnos necesitan refuerzo en Matemática?')">⚠️ Alumnos con dificultad</button>
-        <button class="btn btn-outline btn-sm" onclick="setSug('Resumen de convivencia del período')">📋 Convivencia</button>
-      </div>
-      <div id="chatMsgs" style="border:1px solid var(--border);border-radius:var(--radius);height:340px;overflow-y:auto;padding:10px;margin-bottom:10px;background:#fafbfc"></div>
-      <div style="display:flex;gap:6px">
-        <input class="inp" id="chatInput" placeholder="Escribí tu consulta..." style="flex:1" onkeydown="if(event.key==='Enter')enviarChat()">
-        <button class="btn btn-pri btn-sm" id="btnEnviar" onclick="enviarChat()">Enviar</button>
-      </div>
+    <div class="card-head"><h2>🤖 Asistente IA — En desarrollo</h2></div>
+    <div class="card-body" style="text-align:center;padding:40px">
+      <div style="font-size:48px;margin-bottom:16px">🔒</div>
+      <h3 style="color:#4A6572">Función próximamente disponible</h3>
+      <p style="color:#666;max-width:500px;margin:12px auto">
+        El Asistente IA se está integrando con Claude Haiku a través de la plataforma institucional.
+      </p>
     </div>
   </div>
 </div>
@@ -657,14 +704,212 @@ try {
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
-// STUBS TEMPORALES — Se reemplazan en PASO 3.3 con lectura real desde Supabase
+// CONVIVENCIA AEC — integración real con las tablas `registros` y
+// `reconocimientos` de la app de Convivencia (Res. 1949-DGE-22, Anexo II).
+// La fórmula es la MISMA que usa Convivencia AEC, copiada de su código, para
+// que los dos sistemas muestren siempre lo mismo.
 // ════════════════════════════════════════════════════════════════════════════
-let convEventos = [];  // vacío por ahora - en PASO 3.3 leerá de tabla registros/reconocimientos de Convivencia AEC
-function notaConvivencia(alId, grado, periodo){ return null; }
-// Devuelve un objeto {cls, label} para evitar "undefined" en el render.
-// Se completará cuando se integre con Convivencia AEC.
-function convCalificacion(nota){ return {cls: '', label: '—'}; }
+let convEventos = [];
+
+// Cada falta equivale a N llamados de atención según su gravedad.
+// Un registro puede traer su propio `equiv` (ajustado con el Equipo Directivo);
+// si no lo trae, se usa este valor.
+const EQUIV_CONV = { leve: 1, moderada: 2, grave: 3 };
+
+// ⚠ Convivencia AEC guarda el período como P1…P5; el GEI usa el nombre largo.
+const PERIODO_A_CONV = {
+  'Primer Período':     'P1',
+  'Segundo Período':    'P2',
+  'Calificación Final': 'P3',
+  'Intensificación':    'P4',
+  'Acreditación':       'P5'
+};
+
+// Los tres ejes de la cultura del cuidado
+const EJES_CONV = {
+  SI: 'Cuidado de sí mismo',
+  OT: 'Cuidado del otro',
+  EN: 'Cuidado del entorno'
+};
+
+// Escala institucional del AEC: 0–4 llamados Muy bueno · 5–9 Bueno · 10 o más Regular
+function valorarLlamados(ll){
+  if(ll >= 10) return 'Regular';
+  if(ll >= 5)  return 'Bueno';
+  return 'Muy bueno';
+}
+function colorValoracion(v){
+  return v === 'Regular' ? '#a34434' : v === 'Bueno' ? '#8a6d2f' : '#2e5e3f';
+}
+// Enero y febrero pertenecen al ciclo lectivo del año anterior (igual que en Convivencia)
+function anoEscolarActual(){
+  const h = new Date(), m = h.getMonth() + 1;
+  return String(m <= 2 ? h.getFullYear() - 1 : h.getFullYear());
+}
+
+function indexarConvivencia(){
+  convPorAlumno = {};
+  const add = (alId, clave, item) => {
+    if(!alId) return;
+    if(!convPorAlumno[alId]) convPorAlumno[alId] = {faltas:[], reconocimientos:[]};
+    convPorAlumno[alId][clave].push(item);
+  };
+  (convRegistros || []).forEach(r => add(r.alumno_id, 'faltas', r));
+  (convReconocimientos || []).forEach(r => add(r.alumno_id, 'reconocimientos', r));
+}
+
+// Faltas y reconocimientos de un alumno en un período del GEI.
+function convDeAlumno(alId, periodo){
+  const base = convPorAlumno[alId] || {faltas:[], reconocimientos:[]};
+  const pConv = PERIODO_A_CONV[periodo];
+  const ano = anoEscolarActual();
+  const sirve = x => String(x.ano_escolar || ano) === ano
+                  && (!pConv || String(x.periodo || '') === pConv);
+  return { faltas: base.faltas.filter(sirve), reconocimientos: base.reconocimientos.filter(sirve) };
+}
+
+// Llamados de atención acumulados: suma ponderada por gravedad.
+function sumarLlamados(faltas){
+  return faltas.reduce((s, r) => s + (Number(r.equiv) || EQUIV_CONV[r.gravedad] || 1), 0);
+}
+function llamadosConvivencia(alId, periodo){
+  return sumarLlamados(convDeAlumno(alId, periodo).faltas);
+}
+
+// Valoración de convivencia: "Muy bueno" | "Bueno" | "Regular".
+// Devuelve null sólo si el alumno no tiene ningún dato de convivencia cargado,
+// para poder distinguir "sin registros" de "Muy bueno por no tener faltas".
+function notaConvivencia(alId, grado, periodo){
+  const todo = convPorAlumno[alId];
+  if(!todo || (!todo.faltas.length && !todo.reconocimientos.length)) return null;
+  return valorarLlamados(llamadosConvivencia(alId, periodo));
+}
+function convCalificacion(valoracion){
+  if(!valoracion) return {cls:'', label:'—', color:'#999'};
+  return {cls:'', label: valoracion, color: colorValoracion(valoracion)};
+}
+
+// Valoración que el docente ajustó a mano en Convivencia, si existe.
+// La clave es exactamente la que arma Convivencia: alumnoId + "_" + P# + "_" + eje.
+function valoracionManual(alId, periodo, aspecto){
+  const p = PERIODO_A_CONV[periodo];
+  if(!p) return null;
+  return convValoraciones[alId + '_' + p + '_' + aspecto] || null;
+}
+
+// Nombre de quien dejó el ajuste, buscado entre los usuarios ya cargados.
+function nombreDeUsuario(uid){
+  if(!uid) return '';
+  const u = (docentes || []).find(d => String(d.id) === String(uid));
+  return u ? (u.nombre || u.email || '') : '';
+}
+
+// Desglose por los tres ejes, como la pestaña "Informe GEI" de Convivencia.
+// Si el docente ajustó la valoración de un eje, manda la ajustada, no la fórmula.
+function ejesConvivencia(alId, periodo){
+  const faltas = convDeAlumno(alId, periodo).faltas;
+  const out = {};
+  Object.keys(EJES_CONV).forEach(k => {
+    const del = faltas.filter(r => String(r.aspecto || '') === k);
+    const ll = sumarLlamados(del);
+    const sugerida = valorarLlamados(ll);
+    const man = valoracionManual(alId, periodo, k);
+    out[k] = {
+      llamados: ll,
+      sugerida,
+      valoracion: man ? man.valoracion : sugerida,
+      ajustada: !!man && man.valoracion !== sugerida,
+      ajustadaPor: man ? nombreDeUsuario(man.userId) : '',
+      ajustadaEn: man ? (man.cuando || '') : '',
+      grave: del.some(r => r.gravedad === 'grave'),
+      moderada: del.some(r => r.gravedad === 'moderada')
+    };
+  });
+  return out;
+}
+
+// ¿Algún eje de este alumno tiene la valoración ajustada a mano?
+function hayAjusteConvivencia(alId, periodo){
+  const e = ejesConvivencia(alId, periodo);
+  return Object.keys(e).some(k => e[k].ajustada);
+}
 function convEventosAlumno(alId, grado, periodo){ return []; }
+
+// Lee las valoraciones ajustadas desde `app_state`, donde ya las guarda
+// Convivencia AEC. No crea ni escribe nada: el GEI sólo mira.
+// Una fila por usuario → se juntan todas y gana la guardada más tarde.
+async function cargarValoracionesDeAppState(){
+  convValoraciones = {};
+
+  // Guarda un ajuste sólo si es más nuevo que el que ya teníamos.
+  let fuentes = 0;
+  const poner = (clave, valoracion, userId, cuando) => {
+    if(!clave || typeof valoracion !== 'string' || !valoracion) return;
+    const ya = convValoraciones[clave];
+    if(ya && String(ya.cuando || '') > String(cuando || '')) return;
+    convValoraciones[clave] = { valoracion, userId, cuando: cuando || '' };
+  };
+
+  // ── Camino 1: la vista `valoraciones_convivencia_v` ───────────────────────
+  // Es una ventana de sólo lectura sobre app_state: deja ver los ajustes de
+  // TODOS los docentes sin exponer el resto del blob de cada uno.
+  try {
+    const v = await leerTodo('valoraciones_convivencia_v',
+      'user_id, updated_at, alumno_id, periodo_id, aspecto, valoracion',
+      { orden: ['user_id', 'alumno_id', 'periodo_id', 'aspecto'] });
+    (v || []).forEach(f => {
+      poner(f.alumno_id + '_' + f.periodo_id + '_' + f.aspecto,
+            f.valoracion, f.user_id, f.updated_at);
+    });
+    fuentes = (v || []).length;
+    console.log('✓ Convivencia: ' + Object.keys(convValoraciones).length
+      + ' valoración(es) ajustada(s) a mano, leídas de la vista '
+      + 'valoraciones_convivencia_v (' + fuentes + ' fila(s))');
+    return;
+  } catch(e){
+    console.log('ℹ No está la vista valoraciones_convivencia_v; leo app_state directo.');
+  }
+
+  // ── Camino 2: app_state directo ───────────────────────────────────────────
+  // Sin la vista, RLS normalmente deja ver sólo la fila del usuario logueado,
+  // así que acá se ven los ajustes propios pero no los de los demás.
+  let filas = null;
+  try {
+    // Sólo el sub-objeto `overrides`, para no arrastrar el blob completo.
+    filas = await leerTodo('app_state',
+      'user_id, updated_at, overrides:data->overrides', { orden: ['user_id'] });
+  } catch(e){
+    try {
+      const crudo = await leerTodo('app_state',
+        'user_id, updated_at, data', { orden: ['user_id'] });
+      filas = (crudo || []).map(f => ({
+        user_id: f.user_id,
+        updated_at: f.updated_at,
+        overrides: (f.data && f.data.overrides) || null
+      }));
+    } catch(e2){
+      console.warn('⚠ No se pudo leer app_state (valoraciones de convivencia):', e2.message);
+      return;
+    }
+  }
+
+  let conAjustes = 0;
+  (filas || []).forEach(f => {
+    const ov = f.overrides;
+    if(!ov || typeof ov !== 'object') return;
+    const antes = Object.keys(convValoraciones).length;
+    Object.keys(ov).forEach(clave => poner(clave, ov[clave], f.user_id, f.updated_at));
+    if(Object.keys(convValoraciones).length > antes) conAjustes++;
+  });
+
+  console.log('✓ Convivencia: ' + Object.keys(convValoraciones).length
+    + ' valoración(es) ajustada(s) a mano, de ' + conAjustes + ' usuario(s), '
+    + 'sobre ' + (filas || []).length + ' fila(s) de app_state');
+  if((filas || []).length <= 1){
+    console.log('ℹ Se leyó 1 fila o ninguna de app_state. Los ajustes de otros '
+      + 'docentes no se ven: creá la vista con crear_vista_valoraciones.sql.');
+  }
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // ESTADO
@@ -696,6 +941,18 @@ let histPromociones = ls("histPromociones",[]); // [{fecha,grado,accion,alumnoId
 let registroCambios = ls("registroCambios",[]); // [{fecha,hora,accion,detalle,motivo}]
 let nextDocId  = ls("nextDocId",1);
 let aps        = ls("aps",APS_DEFAULT);
+
+// Convivencia AEC — se llenan en cargarDatosDesdeSupabase() desde las tablas
+// `registros` (faltas) y `reconocimientos` (virtudes) de la app de Convivencia.
+let convRegistros        = [];
+let convReconocimientos  = [];
+let convPorAlumno        = {};   // { alumnoId: {faltas:[], reconocimientos:[]} }
+// Valoraciones que el docente ajustó a mano en Convivencia AEC.
+// Convivencia las guarda dentro de `app_state.data.overrides`, con la clave
+// alumnoId_P#_eje (tal cual las escribe su pestaña "Informe GEI").
+// Acá se juntan las de TODOS los usuarios: gana la más reciente por updated_at.
+// { clave: {valoracion, userId, cuando} }
+let convValoraciones     = {};
 let apsLocal   = JSON.parse(JSON.stringify(aps));
 let areaEdActual = Object.keys(aps)[0];
 let nextId     = ls("nextId",1);
@@ -1015,10 +1272,108 @@ function showTab(t){
 // ════════════════════════════════════════════════════════════════════════════
 // CURSADAS TAB
 // ════════════════════════════════════════════════════════════════════════════
-function onGradoChange(){gradoActual=document.getElementById('gGrado').value;guardarTodo();renderCursadas();}
+function onGradoChange(){
+  gradoActual=document.getElementById('gGrado').value;
+  guardarTodo();
+  renderCursadas();
+  // El permiso depende del grado, así que hay que recalcularlo en cada cambio:
+  // una docente puede dar Inglés en 4° y no tener nada en 6°.
+  actualizarBotonNuevaEval();
+}
+
+// Oculta "+ Nueva evaluación" de la cabecera si en el grado que se está mirando
+// el usuario no puede cargar ninguna materia.
+function actualizarBotonNuevaEval(){
+  const btn = document.getElementById('btnNuevaEvalCabecera');
+  if(!btn) return;
+  const puedeAlgo = !esModoLectura() && materiasQuePuedoCargar(gradoActual).length > 0;
+  btn.style.display = puedeAlgo ? '' : 'none';
+}
 function renderPerTabs(){
   document.getElementById('perTabs').innerHTML=PERIODOS.map((p,i)=>`<button class="per-tab${p===periodoActual?' active':''}" onclick="periodoActual='${p}';sv('periodoActual',periodoActual);renderPerTabs();renderCursadas()"><span class="dot dot-${i+1}"></span>${p}</button>`).join('');
 }
+// Materias que el usuario actual puede ver en un grado. Misma regla que ya
+// usaba renderCursadas(), sacada aparte para poder reusarla en la planilla.
+function materiasVisiblesEnGrado(grado){
+  const todas = Object.keys(aps);
+  const materiasPorGrado = window._materiasPorGrado || {};
+  const matsDelGrado = materiasPorGrado[grado] || todas;
+  if(esDocenteSolo() && !esAdminDirCoord()){
+    if(soyPsicopedagoga() && misGradosPsicopedagoga().includes(grado)) return matsDelGrado;
+    if(soyTitularDe(grado)) return matsDelGrado;
+    if(doyMateriaEn(grado)) return misMateriasEnGrado(grado);
+    return [];
+  }
+  return matsDelGrado;
+}
+
+// Promedio general del alumno en el período y en cuántas materias tiene notas.
+function resumenAcademico(alId, grado, periodo){
+  const mats = materiasVisiblesEnGrado(grado);
+  const proms = [];
+  mats.forEach(m => {
+    const p = promedioAlumnoMatPer(alId, m, grado, periodo);
+    if(p !== null) proms.push(p);
+  });
+  return {
+    conNotas: proms.length,
+    totalMaterias: mats.length,
+    promedio: proms.length ? round2(proms.reduce((a,b)=>a+b,0)/proms.length) : null
+  };
+}
+
+// Todas las evaluaciones de una materia en el año, ordenadas como la planilla
+// de la DGE: primero por período, después por fecha.
+function evalsAnioDeMateria(materia, grado){
+  return evaluaciones
+    .filter(e => e.materia === materia && e.grado === grado)
+    .sort((a,b) => {
+      const pa = PERIODOS.indexOf(a.periodo), pb = PERIODOS.indexOf(b.periodo);
+      if(pa !== pb) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+      const fa = a.fecha || '', fb = b.fecha || '';
+      if(fa !== fb) return fa.localeCompare(fb);
+      return String(a.descripcion||'').localeCompare(String(b.descripcion||''));
+    });
+}
+
+// Abreviatura para el encabezado de la planilla: "Examen escrito 3" → "Ex.Es.3".
+// Mira primero la descripción (que es lo que vino de la planilla de la DGE) y
+// después el subtipo del GEI.
+function abreviarEval(ev, soloBase){
+  const desc = String(ev.descripcion || '').replace(/\s*\(planilla DGE\)\s*$/i, '');
+  const sub  = String(ev.subtipo || '');
+  const txt  = (desc + ' ' + sub).toLowerCase();
+  const ind  = /instancia individual/i.test(desc);
+  const mNum = desc.match(/\b(\d+)\b/);
+  const num  = mNum ? mNum[1] : '';
+  let ab;
+  if(/diagn/.test(txt))                      ab = 'Diag.';
+  else if(/cierre/.test(txt))                ab = 'Cierre';
+  else if(/integrador/.test(txt))            ab = 'Integr.';
+  else if(/acreditaci|evaluaci[oó]n ab|\bab\b/.test(txt)) ab = 'AB';
+  else if(/carpeta/.test(txt))               ab = 'Carp.';
+  else if(/concepto/.test(txt))              ab = 'Conc.';
+  else if(/trabajo pr|\btp\b/.test(txt))     ab = 'T.P.';
+  else if(/exposici/.test(txt))              ab = 'Expo.';
+  else if(/oral|lecci[oó]n/.test(txt))       ab = 'Ex.Or.';
+  else if(/escrito|examen|prueba/.test(txt)) ab = 'Ex.Es.';
+  else ab = (desc.split(/\s+/)[0] || 'Eval').slice(0,5) + '.';
+  if(soloBase) return ab;
+  return ab + (num ? num : '') + (ind ? '*' : '');
+}
+
+// Para la leyenda del pie de la planilla
+const LEYENDA_EVAL = {'Ex.Es.':'examen escrito','Ex.Or.':'oral o lección','Diag.':'diagnóstico',
+  'Carp.':'carpeta','Conc.':'concepto','T.P.':'trabajo práctico','Expo.':'exposición',
+  'AB':'acreditación de aprendizaje base','Cierre':'cierre de período','Integr.':'integrador'};
+
+// Etiqueta corta para el encabezado de columna de la planilla.
+function etiquetaEval(ev){
+  let t = String(ev.descripcion || ev.subtipo || 'Evaluación');
+  t = t.replace(/\s*\(planilla DGE\)\s*$/i, '').replace(/\s*·\s*instancia individual/i, ' (ind.)');
+  return t;
+}
+
 function renderCursadas(){
   const elCT=document.getElementById('cursadasTitle');
   if(elCT){
@@ -1361,7 +1716,13 @@ function eliminarEval(id){
 // MODAL: NUEVA EVALUACIÓN
 // ════════════════════════════════════════════════════════════════════════════
 function abrirNuevaEval(){
-  const mats=Object.keys(aps);
+  const mats=materiasQuePuedoCargar(gradoActual);
+  if(!mats.length){
+    alert('No tenés materias asignadas en ' + gradoActual + ', así que no podés cargar '
+        + 'evaluaciones en este grado.\n\nSi esto no es correcto, pedile a Dirección que '
+        + 'revise tus asignaciones.');
+    return;
+  }
   const today=new Date().toISOString().split('T')[0];
   let html=`<div class="modal-overlay" onclick="if(event.target===this)this.remove()">
   <div class="modal" style="max-width:720px"><div class="modal-head"><h3>+ Nueva Evaluación</h3><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
@@ -1447,6 +1808,10 @@ function obtenerABSeleccionados(){
 }
 async function crearEval(){
   const mat=document.getElementById('ne_mat').value;
+  if(!puedoEditarMateriaEnGrado(mat, gradoActual)){
+    alert('No podés cargar evaluaciones de ' + mat + ' en ' + gradoActual + '.');
+    return;
+  }
   const fecha=document.getElementById('ne_fecha').value;
   const tipo=document.getElementById('ne_tipo').value;
   const subtipo=document.getElementById('ne_subtipo').value;
@@ -1865,16 +2230,36 @@ function renderAlumnos(){
   }
 
   // Vista Activos (default)
-  let html='<table><thead><tr><th style="width:35px">Nº</th><th>Apellido y Nombre</th><th class="center">Grado</th><th class="center">Llamados</th><th class="center">Convivencia</th><th style="width:140px"></th></tr></thead><tbody>';
+  // Columnas: se sacó "Grado" (era redundante, el grado ya se elige arriba) y
+  // se reemplazaron "Llamados" (que se guardaba sólo en el navegador, no en la
+  // base) y "Convivencia" (que era un stub y mostraba siempre "—") por datos
+  // reales: promedio del período y conteos de Convivencia AEC.
+  let html='<table><thead><tr><th style="width:35px">Nº</th><th>Apellido y Nombre</th>'
+    +'<th class="center" title="Promedio general del período, sobre las materias que tienen notas cargadas">Promedio</th>'
+    +'<th class="center" title="Materias con notas cargadas en este período, sobre el total del grado">Materias</th>'
+    +'<th class="center" title="Llamados de atención acumulados en Convivencia AEC. Una falta leve suma 1, moderada 2 y grave 3.">Llamados</th>'
+    +'<th class="center" title="Valoración del AEC: 0 a 4 llamados Muy bueno · 5 a 9 Bueno · 10 o más Regular">Convivencia</th>'
+    +'<th class="center" title="Reconocimientos del proyecto Sembrando Virtudes">Reconoc.</th>'
+    +'<th style="width:200px"></th></tr></thead><tbody>';
   fils.forEach((al,i)=>{
-    const ll=llamados[al.id]||0;const cv=notaConvivencia(al.id,al.grado,periodoActual);const cal=convCalificacion(cv);
+    const ac = resumenAcademico(al.id, al.grado, periodoActual);
+    const cv = convDeAlumno(al.id, periodoActual);
+    const ll = sumarLlamados(cv.faltas);
+    const val = notaConvivencia(al.id, al.grado, periodoActual);
+    const nR = cv.reconocimientos.length;
     html+=`<tr>
       <td class="center" style="color:var(--text3)">${i+1}</td>
       <td><strong>${escH(al.nombre)}</strong>${badgesInclusion(al)}</td>
-      <td class="center">${al.grado}</td>
-      <td class="center" style="color:${ll>0?'var(--red)':'var(--text3)'}"><strong>${ll}</strong></td>
-      <td class="center"><span class="nota-badge ${notaCls(cv)}">${formatN(cv)}</span> <span class="badge ${cal.cls}" style="font-size:10px">${cal.label}</span></td>
-      <td class="center">${esAdminDirCoord() ? `
+      <td class="center"><span class="nota-badge ${notaCls(ac.promedio)}">${formatN(ac.promedio)}</span></td>
+      <td class="center" style="font-size:12px;color:var(--text2)">${ac.conNotas}<span style="color:var(--text3)">/${ac.totalMaterias}</span></td>
+      <td class="center" style="color:${ll>0?'var(--red)':'var(--text3)'};font-weight:${ll>0?'700':'400'}" title="${cv.faltas.length} falta${cv.faltas.length===1?'':'s'} registrada${cv.faltas.length===1?'':'s'}">${ll||'—'}</td>
+      <td class="center">${val
+        ? `<span class="badge" style="background:${colorValoracion(val)};color:#fff;font-size:10px">${val}</span>${
+            hayAjusteConvivencia(al.id, periodoActual)
+              ? ' <span title="Un docente ajustó a mano la valoración de algún eje. Mirá el detalle con el botón Notas." style="color:#8a6d2f;font-weight:700;cursor:help">✎</span>' : ''}`
+        : '<span style="color:var(--text3);font-size:11px">sin registros</span>'}</td>
+      <td class="center" style="color:${nR>0?'var(--green)':'var(--text3)'};font-weight:${nR>0?'700':'400'}">${nR||'—'}</td>
+      <td class="center"><button class="btn btn-outline btn-xs" onclick="verPlanillaAlumno('${al.id}')" title="Ver todas las notas del año de este alumno">📋 Notas</button> ${esAdminDirCoord() ? `
         <button class="btn btn-outline btn-xs" onclick="editarAlumno('${al.id}')" title="Editar nombre/grado">✏️</button>
         <button class="btn btn-outline btn-xs" onclick="transferirAlumno('${al.id}')" title="Transferir de grado">📍</button>
         <button class="btn btn-red btn-xs" onclick="darDeBajaAlumno('${al.id}')" title="Dar de baja">📤</button>` : (esDocenteDerivador(al.grado) ? `<button class="btn btn-outline btn-xs" onclick="abrirModalDerivarSOE('${al.id}')" title="Derivar al SOE" style="background:#fff3e6;border-color:#d97706;color:#92400e">🆘</button>` : '<span style="color:var(--text3);font-size:11px">—</span>')}
@@ -1883,8 +2268,197 @@ function renderAlumnos(){
   });
   html+='</tbody></table>';
   elLista.innerHTML=html;
+  poblarSelectPlanilla();
   updateHeaderStats();
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// PLANILLA COMPLETA DE NOTAS (sólo lectura) — pestaña Alumnos
+// Replica la planilla de la DGE: alumnos en las filas, evaluaciones en las
+// columnas, los dos períodos de corrido con los encabezados agrupados.
+// No edita nada: la carga de notas sigue siendo la de Registro de Notas.
+// ════════════════════════════════════════════════════════════════════════════
+function poblarSelectPlanilla(){
+  const sel = document.getElementById('planillaMateria');
+  if(!sel) return;
+  const mats = materiasVisiblesEnGrado(gradoAlumnos);
+  const previa = sel.value;
+  sel.innerHTML = '<option value="">— Elegí una materia —</option>' +
+    mats.map(m => `<option value="${escH(m)}">${escH(m)}</option>`).join('');
+  if(previa && mats.includes(previa)) sel.value = previa;
+}
+
+// Una celda de la grilla: la nota, "A" si estuvo ausente, "·" si no hay nada.
+function celdaNota(ev, alId){
+  if(ev.ausentes && ev.ausentes.includes(alId))
+    return '<span class="aus" title="Ausente">A</span>';
+  const v = ev.notas ? ev.notas[alId] : undefined;
+  if(v === undefined || v === null || v === '')
+    return '<span class="vacio">·</span>';
+  return `<span class="nota-badge ${notaCls(v)}">${formatN(v)}</span>`;
+}
+
+function renderPlanillaGrado(){
+  const cont = document.getElementById('planillaCont');
+  const sel  = document.getElementById('planillaMateria');
+  const btnV = document.getElementById('btnVolverPlanillaCurso');
+  const tit  = document.getElementById('planillaTitulo');
+  if(!cont || !sel) return;
+  if(btnV) btnV.style.display = 'none';
+  if(tit) tit.innerHTML = '📋 Planilla de notas <span style="font-weight:400;font-size:13px;color:var(--text2)">· año completo · sólo lectura</span>';
+
+  const g = gradoAlumnos;
+  const mat = sel.value;
+  if(!mat){
+    cont.innerHTML = '<div class="empty" style="padding:20px">Elegí una materia para ver la planilla completa del grado.</div>';
+    return;
+  }
+  const evs = evalsAnioDeMateria(mat, g);
+  const als = alumnos
+    .filter(a => a.grado === g && a.activo !== false && !a.baja_fecha)
+    .sort((a,b) => a.nombre.localeCompare(b.nombre));
+  if(!evs.length){
+    cont.innerHTML = `<div class="empty" style="padding:20px">No hay evaluaciones cargadas de <strong>${escH(mat)}</strong> en ${g} grado.</div>`;
+    return;
+  }
+
+  // Agrupar las columnas por período (los encabezados combinados del Excel)
+  const grupos = [];
+  evs.forEach(e => {
+    const u = grupos[grupos.length - 1];
+    if(u && u.periodo === e.periodo) u.evs.push(e);
+    else grupos.push({periodo: e.periodo, evs: [e]});
+  });
+
+  let h = '<table class="planilla"><thead>';
+  h += '<tr><th class="alu" rowspan="2">Apellido y Nombre</th>';
+  grupos.forEach(gr => {
+    const cls = (PERIODOS.indexOf(gr.periodo) === 1) ? 'gp2' : 'gp1';
+    h += `<th class="${cls} sep" colspan="${gr.evs.length}">${escH(gr.periodo)}</th>`;
+    h += `<th class="prom" rowspan="2" title="Promedio en ${escH(gr.periodo)}">Prom.</th>`;
+  });
+  h += '</tr><tr>';
+  grupos.forEach(gr => {
+    gr.evs.forEach((e, j) => {
+      const ab = abreviarEval(e);
+      const f = e.fecha ? new Date(e.fecha + 'T00:00:00').toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit'}) : '';
+      h += `<th class="col-ev${j === 0 ? ' sep' : ''}" title="${escH(etiquetaEval(e))}${f ? ' · ' + f : ''}">${escH(ab)}${f ? `<div class="fch">${f}</div>` : ''}</th>`;
+    });
+  });
+  h += '</tr></thead><tbody>';
+
+  als.forEach((al, i) => {
+    h += `<tr><td class="alu" title="${escH(al.nombre)}"><span class="nro">${i+1}</span> ${escH(al.nombre)}</td>`;
+    grupos.forEach(gr => {
+      gr.evs.forEach((e, j) => { h += `<td class="col-ev${j === 0 ? ' sep' : ''}">${celdaNota(e, al.id)}</td>`; });
+      const p = promedioAlumnoMatPer(al.id, mat, g, gr.periodo);
+      h += `<td class="prom"><span class="nota-badge ${notaCls(p)}">${formatN(p)}</span></td>`;
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+
+  // Leyenda: sólo las abreviaturas que aparecen en esta materia
+  let totalNotas = 0, hayInd = false;
+  const usados = [];
+  evs.forEach(e => {
+    totalNotas += Object.keys(e.notas || {}).length;
+    if(/instancia individual/i.test(String(e.descripcion || ''))) hayInd = true;
+    const b = abreviarEval(e, true);
+    if(!usados.includes(b)) usados.push(b);
+  });
+  const leyenda = usados.filter(u => LEYENDA_EVAL[u])
+    .map(u => `<b>${escH(u)}</b> ${LEYENDA_EVAL[u]}`).join(' &nbsp;·&nbsp; ');
+
+  cont.innerHTML = `<div class="planilla-info">
+      <strong>${escH(mat)}</strong> · ${g} grado · ${als.length} alumnos · ${evs.length} evaluaciones · ${totalNotas} notas
+    </div>` + h + `<div class="planilla-info" style="border-bottom:none;border-top:1px solid var(--line)">
+      ${leyenda}${hayInd ? ' &nbsp;·&nbsp; <b>*</b> instancia individual' : ''}
+      &nbsp;·&nbsp; <span class="vacio">·</span> sin nota &nbsp;·&nbsp; <span class="aus">A</span> ausente
+    </div>`;
+}
+
+// Vista de un solo alumno: todas sus materias del año, con sus notas y su
+// detalle de convivencia.
+function verPlanillaAlumno(alId){
+  const cont = document.getElementById('planillaCont');
+  const btnV = document.getElementById('btnVolverPlanillaCurso');
+  const tit  = document.getElementById('planillaTitulo');
+  if(!cont) return;
+  const al = alumnos.find(a => a.id === alId);
+  if(!al){ cont.innerHTML = '<div class="empty" style="padding:20px">No se encontró el alumno.</div>'; return; }
+  const g = al.grado;
+  const mats = materiasVisiblesEnGrado(g);
+  if(tit) tit.innerHTML = `📋 Notas de <strong>${escH(al.nombre)}</strong> <span style="font-weight:400;font-size:13px;color:var(--text2)">· ${g} grado · año completo · sólo lectura</span>`;
+  if(btnV) btnV.style.display = '';
+
+  let h = '<table style="font-size:12px"><thead><tr><th style="min-width:200px">Materia</th>'
+        + `<th class="center" style="min-width:72px">${escH(PERIODOS[0])}</th>`
+        + `<th class="center" style="min-width:72px">${escH(PERIODOS[1])}</th>`
+        + '<th class="center" style="min-width:64px">Año</th><th>Notas cargadas</th></tr></thead><tbody>';
+  let hubo = false;
+  mats.forEach(m => {
+    const p1 = promedioAlumnoMatPer(alId, m, g, PERIODOS[0]);
+    const p2 = promedioAlumnoMatPer(alId, m, g, PERIODOS[1]);
+    const anual = promedioAlumnoMatAnual(alId, m, g);
+    const evs = evalsAnioDeMateria(m, g).filter(e =>
+      (e.notas && e.notas[alId] !== undefined) || (e.ausentes || []).includes(alId));
+    if(!evs.length && p1 === null && p2 === null) return;
+    hubo = true;
+    const chips = evs.map(e =>
+      `<span title="${escH(etiquetaEval(e))} · ${escH(e.periodo)}" style="display:inline-block;margin:1px">${celdaNota(e, alId)}</span>`).join(' ');
+    h += `<tr>
+      <td><strong>${escH(m)}</strong></td>
+      <td class="center"><span class="nota-badge ${notaCls(p1)}">${formatN(p1)}</span></td>
+      <td class="center"><span class="nota-badge ${notaCls(p2)}">${formatN(p2)}</span></td>
+      <td class="center"><span class="nota-badge ${notaCls(anual)}">${formatN(anual)}</span></td>
+      <td>${chips || '<span style="color:var(--text3)">—</span>'}</td>
+    </tr>`;
+  });
+  h += '</tbody></table>';
+  if(!hubo) h = `<div class="empty" style="padding:20px">${escH(al.nombre)} todavía no tiene notas cargadas en ${g} grado.</div>`;
+
+  // Detalle de convivencia del alumno (hechos registrados, sin nota calculada)
+  const cv = convDeAlumno(alId, periodoActual);
+  let hc = '';
+  if(cv.faltas.length || cv.reconocimientos.length){
+    const ll = sumarLlamados(cv.faltas);
+    const val = valorarLlamados(ll);
+    const ejes = ejesConvivencia(alId, periodoActual);
+    const fecha = x => x.fecha ? new Date(String(x.fecha).slice(0,10) + 'T00:00:00').toLocaleDateString('es-AR') : '';
+    const fila = (x, color, txt) =>
+      `<div style="padding:3px 0"><span style="color:var(--text3)">${fecha(x)}</span> <span style="color:${color}">●</span> ${escH(txt)}</div>`;
+    const filasEjes = Object.keys(EJES_CONV).map(k => {
+      const e = ejes[k];
+      const nota = e.ajustada
+        ? `<span style="color:#8a6d2f">✎ ajustada por ${escH(e.ajustadaPor || 'el docente')}</span> <span style="color:var(--text3)">(la fórmula daba ${e.sugerida})</span>`
+        : (e.grave ? 'incluye falta grave' : e.moderada ? 'incluye falta moderada' : '');
+      return `<tr><td style="font-size:12px">${EJES_CONV[k]}</td>
+        <td class="center" style="font-size:12px">${e.llamados || '—'}</td>
+        <td class="center"><span class="badge" style="background:${colorValoracion(e.valoracion)};color:#fff;font-size:10px">${e.valoracion}</span></td>
+        <td style="font-size:11px;color:var(--text2)">${nota}</td></tr>`;
+    }).join('');
+    hc = `<div style="padding:12px 14px;border-top:1px solid var(--line)">
+      <div style="font-weight:700;margin-bottom:8px">Convivencia · ${escH(periodoActual)}
+        <span class="badge" style="background:${colorValoracion(val)};color:#fff;margin-left:6px">${val}</span>
+        <span style="font-weight:400;font-size:12px;color:var(--text2);margin-left:6px">${ll} llamado${ll===1?'':'s'} de atención · ${cv.reconocimientos.length} reconocimiento${cv.reconocimientos.length===1?'':'s'}</span>
+      </div>
+      <table style="font-size:12px;margin-bottom:10px"><thead><tr>
+        <th>Eje de la cultura del cuidado</th><th class="center">Llamados</th><th class="center">Valoración</th><th></th>
+      </tr></thead><tbody>${filasEjes}</tbody></table>
+      <div style="font-size:12px;max-height:200px;overflow:auto">
+        ${cv.faltas.map(f => fila(f, 'var(--red)', (f.gravedad ? '[' + f.gravedad + '] ' : '') + (f.texto || f.cat || 'Falta'))).join('')}
+        ${cv.reconocimientos.map(r => fila(r, 'var(--green)', (r.virtud_nombre || 'Reconocimiento') + (r.ejemplo ? ' — ' + r.ejemplo : ''))).join('')}
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:8px">
+        Escala del AEC: 0 a 4 llamados Muy bueno · 5 a 9 Bueno · 10 o más Regular.
+        Una falta leve suma 1 llamado, moderada 2 y grave 3.
+      </div></div>`;
+  }
+  cont.innerHTML = h + hc;
+  cont.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
 async function agregarAlumno(){
   if(!esAdminDirCoord()){ alert('⛔ Solo admin/dirección/coordinación pueden agregar alumnos.'); return; }
   const n=document.getElementById("nuevoNombre").value.trim();
@@ -2098,7 +2672,8 @@ function verHistorialAlumno(id){
     html += `</tbody></table>`;
   }
   const totalEvs = evaluaciones.filter(e => e.notas[al.id] !== undefined).length;
-  const ll = llamados[al.id] || 0;
+  // Llamados reales de Convivencia AEC, no el contador viejo de localStorage.
+  const ll = sumarLlamados(convDeAlumno(al.id, null).faltas);
   html += `<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
     <div style="background:#eef2f6;padding:8px 14px;border-radius:6px;font-size:12px"><strong>${totalEvs}</strong> evaluaciones</div>
     <div style="background:${ll>0?'#f8d7da':'#d4edda'};padding:8px 14px;border-radius:6px;font-size:12px"><strong>${ll}</strong> llamados de atención</div>
@@ -2780,6 +3355,24 @@ function renderInformeInstitucional(el){
 }
 
 // ─── Vista 2: POR GRADO ─────────────────────────────────────────────────────
+// ¿Hay alguna evaluación cargada en este grado y período? Sirve para avisar
+// en vez de mostrar una grilla entera de guiones, que parece un error de datos
+// cuando en realidad no hay nada cargado en el período elegido.
+function hayEvalsEnPeriodo(grado, periodo){
+  return evaluaciones.some(e => e.grado === grado && e.periodo === periodo);
+}
+function avisoPeriodoVacio(grado, periodo){
+  if(hayEvalsEnPeriodo(grado, periodo)) return '';
+  const conDatos = PERIODOS.filter(p => hayEvalsEnPeriodo(grado, p));
+  const sugerencia = conDatos.length
+    ? `En ${escH(grado)} sí hay notas cargadas en: <b>${conDatos.map(escH).join('</b>, <b>')}</b>. Cambiá el período acá arriba.`
+    : `Todavía no hay ninguna evaluación cargada en ${escH(grado)}, en ningún período.`;
+  return `<div style="background:#fff8e6;border-left:4px solid #d9a441;color:#6b4e12;
+       padding:10px 14px;margin:0 0 14px 0;border-radius:6px;font-size:13px">
+       ⚠️ No hay evaluaciones cargadas en <b>${escH(periodo)}</b>, por eso la tabla sale toda en “—”.
+       ${sugerencia}</div>`;
+}
+
 function renderInformePorGrado(el){
   const g = filtrosInforme.grado, per = filtrosInforme.periodo;
   const alsG = alumnos.filter(a => a.grado === g).sort((a,b)=>a.nombre.localeCompare(b.nombre));
@@ -2794,6 +3387,7 @@ function renderInformePorGrado(el){
   });
 
   let html = `<div style="padding:16px">
+    ${avisoPeriodoVacio(g, per)}
     <h3 style="margin-bottom:4px">📚 ${escH(g)} Grado — ${escH(per)}</h3>
     <p style="font-size:12px;color:var(--text3);margin-bottom:16px">${alsG.length} alumnos · ${matsG.length} materias</p>
     <h4 style="margin-bottom:6px;font-size:13px">Promedio del grado por materia</h4>
@@ -2875,7 +3469,9 @@ function renderInformePorMateria(el){
   });
   const abArr = Object.values(porAB).map(ab => ({ ...ab, prom: round2(ab.notas.reduce((a,b)=>a+b,0)/ab.notas.length) }));
 
+  const avisoMat = avisoPeriodoVacio(g, per);
   let html = `<div style="padding:16px">
+    ${avisoMat}
     <h3 style="margin-bottom:4px">📖 ${escH(m)} — ${escH(g)} · ${escH(per)}</h3>
     <p style="font-size:12px;color:var(--text3);margin-bottom:16px">${alsG.length} alumnos · Promedio curso: <strong style="color:${promCurso===null?'#999':promCurso>=7?'#2e5e3f':promCurso>=6?'#c9b06a':'#a34434'}">${promCurso!==null?promCurso.toFixed(2):'—'}</strong></p>`;
 
@@ -2964,7 +3560,9 @@ function renderInformeAlumnoLegacy(el, al){
   const g=al.grado;
   // PASO 3.4e+: materias reales de ese grado (vienen de Supabase)
   const mats = (window._materiasPorGrado || {})[g] || Object.keys(aps);
-  const ll=llamados[al.id]||0;
+  // Llamados reales de Convivencia AEC (todo el ciclo), no el contador viejo
+  // de localStorage que quedó vacío con la migración v3.1.
+  const ll = sumarLlamados(convDeAlumno(al.id, null).faltas);
 
   // Stats generales
   let promsPer={};
@@ -3028,23 +3626,43 @@ function renderInformeAlumnoLegacy(el, al){
   // Análisis
   html+=`<div class="informe-area" style="border-left-color:var(--orange)">
     <h4>🤝 Convivencia</h4><div class="informe-detalle">`;
+  // Faltas y reconocimientos reales, leídos de las tablas de Convivencia AEC.
+  let huboConv = false;
   PERIODOS.forEach(p=>{
-    const evsConv=convEventosAlumno(al.id,g,p);
-    if(!evsConv.length)return;
-    const nota=notaConvivencia(al.id,g,p);const cal=convCalificacion(nota);
-    html+=`<div style="margin-top:6px"><strong>${p}</strong> — Nota: <span class="nota-badge ${notaCls(nota)}">${formatN(nota)}</span> <span class="badge ${cal.cls}">${cal.label}</span></div>`;
-    html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Tipo</th><th style="padding:3px 8px">Categoría</th><th style="padding:3px 8px">Descripción</th></tr></thead><tbody>`;
-    evsConv.forEach(e=>{
-      const ti=CONV_TIPOS.find(t=>t.id===e.tipo)||CONV_TIPOS[0];
-      html+=`<tr><td style="padding:3px 8px;font-size:11px">${e.fecha}</td><td style="padding:3px 8px;font-size:11px;color:${ti.color}">${ti.emoji} ${ti.label}</td>
-        <td style="padding:3px 8px;font-size:11px">${escH(e.categoria)}</td><td style="padding:3px 8px;font-size:11px">${escH(e.descripcion||'')}</td></tr>`;
-    });
-    html+=`</tbody></table>`;
+    const cv = convDeAlumno(al.id, p);
+    if(!cv.faltas.length && !cv.reconocimientos.length) return;
+    huboConv = true;
+    const valConv = notaConvivencia(al.id, g, p);
+    const llConv  = sumarLlamados(cv.faltas);
+    html+=`<div style="margin-top:8px"><strong>${p}</strong> — Convivencia: <span class="badge" style="background:${colorValoracion(valConv)};color:#fff">${valConv||'sin registros'}</span> <span style="font-size:12px;color:var(--text2)">${llConv} llamado${llConv===1?'':'s'} de atención · ${cv.reconocimientos.length} reconocimiento${cv.reconocimientos.length===1?'':'s'}</span></div>`;
+
+    if(cv.faltas.length){
+      html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Gravedad</th><th style="padding:3px 8px">Eje</th><th style="padding:3px 8px">Falta</th><th style="padding:3px 8px">Registró</th></tr></thead><tbody>`;
+      cv.faltas.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(r=>{
+        const grav = String(r.gravedad||'').toLowerCase();
+        const colorG = grav==='grave' ? 'var(--red)' : grav==='moderada' ? 'var(--orange)' : 'var(--text2)';
+        html+=`<tr><td style="padding:3px 8px;font-size:11px">${escH(r.fecha||'')}</td>
+          <td style="padding:3px 8px;font-size:11px;color:${colorG};font-weight:600">${escH(r.gravedad||'—')}</td>
+          <td style="padding:3px 8px;font-size:11px">${escH(EJES_CONV[r.aspecto] || r.aspecto || '—')}</td>
+          <td style="padding:3px 8px;font-size:11px">${escH(r.texto || r.cat || '')}</td>
+          <td style="padding:3px 8px;font-size:11px;color:var(--text3)">${escH(r.docente_nombre||'')}</td></tr>`;
+      });
+      html+=`</tbody></table>`;
+    }
+
+    if(cv.reconocimientos.length){
+      html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Virtud</th><th style="padding:3px 8px">Ejemplo</th><th style="padding:3px 8px">Registró</th></tr></thead><tbody>`;
+      cv.reconocimientos.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(r=>{
+        html+=`<tr><td style="padding:3px 8px;font-size:11px">${escH(r.fecha||'')}</td>
+          <td style="padding:3px 8px;font-size:11px;color:var(--green);font-weight:600">🌟 ${escH(r.virtud_nombre||'')}</td>
+          <td style="padding:3px 8px;font-size:11px">${escH(r.ejemplo || r.detalle || '')}</td>
+          <td style="padding:3px 8px;font-size:11px;color:var(--text3)">${escH(r.docente_nombre||'')}</td></tr>`;
+      });
+      html+=`</tbody></table>`;
+    }
   });
-  const llTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
-  if(!convEventos.filter(e=>e.alumnoId===al.id).length){
-    const ll=llamados[al.id]||0;
-    html+=`<p style="font-size:12px">Llamados de atención registrados (sistema anterior): <strong>${ll}</strong></p>`;
+  if(!huboConv){
+    html+=`<p style="font-size:12px;color:var(--text3)">Sin registros de convivencia cargados para este alumno en el ciclo lectivo.</p>`;
   }
   html+=`</div></div>`;
 
@@ -3055,15 +3673,20 @@ function renderInformeAlumnoLegacy(el, al){
   const matsMedia=mats.filter(m=>{const p=promedioAlumnoMatAnual(al.id,m,g);return p!==null&&p>=4&&p<7;});
   if(matsMedia.length) html+=`<p style="font-size:13px;margin-bottom:6px">📈 <strong>En desarrollo:</strong> ${matsMedia.join(', ')} (entre 4 y 7)</p>`;
   if(ll>1) html+=`<p style="font-size:13px">🔔 El alumno tiene <strong>${ll} llamados de atención</strong>. Se recomienda seguimiento del área de convivencia.</p>`;
-  // Convivencia analysis
-  const negTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
-  const posTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='positivo').length;
-  if(negTotal>2) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${negTotal} eventos negativos registrados. Se recomienda seguimiento y trabajo con la familia.</p>`;
-  if(posTotal>0) html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${posTotal} evento(s) positivo(s) de convivencia registrado(s).</p>`;
-  // Categorías problemáticas
-  const catProblemas={};convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').forEach(e=>{catProblemas[e.categoria]=(catProblemas[e.categoria]||0)+1;});
+  // Análisis de convivencia, con los datos reales de Convivencia AEC
+  const totalConv = convDeAlumno(al.id, null);
+  const negTotal  = totalConv.faltas.length;
+  const posTotal  = totalConv.reconocimientos.length;
+  if(negTotal>2) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${negTotal} falta${negTotal===1?'':'s'} registrada${negTotal===1?'':'s'} (${ll} llamado${ll===1?'':'s'} de atención por gravedad). Se recomienda seguimiento y trabajo con la familia.</p>`;
+  if(posTotal>0) html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${posTotal} reconocimiento${posTotal===1?'':'s'} de virtudes registrado${posTotal===1?'':'s'}.</p>`;
+  // Ejes de la cultura del cuidado con más faltas
+  const catProblemas={};
+  totalConv.faltas.forEach(r=>{
+    const k = EJES_CONV[r.aspecto] || r.aspecto || 'Sin eje';
+    catProblemas[k]=(catProblemas[k]||0)+1;
+  });
   const catList=Object.entries(catProblemas).sort((a,b)=>b[1]-a[1]);
-  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Áreas de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${c} (${n})`).join(', ')}</p>`;
+  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Ejes de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${escH(c)} (${n})`).join(', ')}</p>`;
   if(!fortalezas.length&&!debilidades.length&&!matsMedia.length) html+=`<p style="font-size:13px;color:var(--text3)">No hay suficientes evaluaciones cargadas para generar un análisis.</p>`;
   html+=`</div>`;
 
@@ -3426,7 +4049,9 @@ function renderPromocion(){
 
   fils.forEach(al=>{
     const nEvals=evaluaciones.filter(e=>Object.keys(e.notas).includes(String(al.id))).length;
-    const nConv=convEventos.filter(e=>e.alumnoId===al.id).length;
+    // Faltas + reconocimientos reales de Convivencia AEC en todo el ciclo.
+    const cvProm=convDeAlumno(al.id, null);
+    const nConv=cvProm.faltas.length + cvProm.reconocimientos.length;
     html+=`<tr>
       <td><strong>${escH(al.nombre)}</strong></td>
       <td class="center">${nEvals}</td>
@@ -4068,9 +4693,9 @@ function badgesInclusion(al){
   if(al.tiene_cud) items.push('<span title="Certificado Único de Discapacidad" style="display:inline-block;background:#2e5e3f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">CUD</span>');
   if(al.tiene_dai) items.push('<span title="Docente de Apoyo a la Inclusión" style="display:inline-block;background:#1d3a5f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">DAI</span>');
   if(al.tiene_ppi) items.push('<span title="Proyecto Pedagógico Individual" style="display:inline-block;background:#c9b06a;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">PPI</span>');
-  // Chip SOE: el alumno está en seguimiento del Servicio de Orientación Escolar.
-  // Muestra solo el área resumida; el detalle útil (cómo trabajar con él en el
-  // aula) está detrás del clic. Nunca el motivo ni el legajo.
+  // Chip SOE: el alumno está en seguimiento del Servicio de Orientación
+  // Escolar. Muestra solo el área resumida; el detalle útil (cómo trabajar
+  // con él en el aula) está detrás del clic. Nunca el motivo ni el legajo.
   const soe = soeOrientacion[al.id];
   if(soe){
     const corta = SOE_AREA_CORTA[soe.area] || '';
@@ -4195,8 +4820,7 @@ async function cargarMisCasosSoe(){
     const btnTab = document.getElementById('btnTabMisCasosSoe');
     const badge = document.getElementById('badgeMisCasosSoe');
     if(btnTab){
-      // Solo mostrar la tab SOE si el docente TIENE casos asignados
-      btnTab.style.display = (misCasosSoe.length > 0) ? '' : 'none';
+      btnTab.style.display = (misAsignaciones.some(a => ['titular','materia'].includes(a.tipo_asignacion))) ? '' : 'none';
     }
     if(badge){
       const pendientes = misCasosSoe.filter(c => c.estado !== 'cerrado').length;
@@ -4222,9 +4846,9 @@ async function cargarMisAsignaciones(){
       return;
     }
     // La tabla tiene grados en dos formatos según cuándo se cargó la fila
-    // ("7º grado" las viejas, "7°" las nuevas). Normalizamos al formato de la UI
-    // para que soyTitularDe(), misGradosVisibles() y los selectores coincidan
-    // con el grado de los alumnos.
+    // ("7º grado" las viejas, "7°" las nuevas). Normalizamos al formato de la
+    // UI para que soyTitularDe(), misGradosVisibles() y los selectores
+    // coincidan con el grado de los alumnos.
     misAsignaciones = (data || []).map(a => ({ ...a, grado: gradoAUI(a.grado) }));
     console.log('✓ Asignaciones cargadas:', misAsignaciones.length, 'fila(s)');
     if(misAsignaciones.length){
@@ -4278,10 +4902,21 @@ function puedoVerGrado(grado){
 // ¿El usuario puede EDITAR (cargar/modificar) notas en esta materia-grado?
 function puedoEditarMateriaEnGrado(materia, grado){
   if(esAdminDirCoord()) return true;
+  // La tabla de asignaciones tiene un tipo 'acceso_total' que la app ya usa en
+  // otras pantallas: acá también vale, por si alguien lo tiene sin un rol de gestión.
+  if(misAsignaciones.some(a => a.tipo_asignacion === 'acceso_total')) return true;
   if(soyPsicopedagoga()) return false;                   // psicopedagoga nunca edita
-  // Titular puede editar en su materia de su grado titular, docente de materia en sus materias
-  const misMats = misMateriasEnGrado(grado);
-  return misMats.includes(materia);
+  // La titular del grado puede cargar cualquier materia de SU grado: muchas veces
+  // sube la evaluación que le pasa la docente de materia (inglés, música, etc.).
+  if(soyTitularDe(grado)) return true;
+  // La docente de materia, sólo las materias que tiene asignadas en ese grado.
+  return misMateriasEnGrado(grado).includes(materia);
+}
+
+// Materias que este usuario puede cargar en un grado. Es la lista que se ofrece
+// en el modal de Nueva Evaluación.
+function materiasQuePuedoCargar(grado){
+  return materiasVisiblesEnGrado(grado).filter(m => puedoEditarMateriaEnGrado(m, grado));
 }
 // ¿Es modo lectura general? (psicopedagoga)
 function esModoLectura(){
@@ -4405,13 +5040,39 @@ function aplicarPermisosUI(){
     }
   }
 
-  // 8. Botón "+ Nueva evaluación" de la cabecera: oculto para psicopedagoga (nunca edita)
-  const btnNuevaEvalCab = document.getElementById('btnNuevaEvalCabecera');
-  if(btnNuevaEvalCab){
-    btnNuevaEvalCab.style.display = esModoLectura() ? 'none' : '';
-  }
+  // 8. Botón "+ Nueva evaluación" de la cabecera.
+  actualizarBotonNuevaEval();
 }
 
+
+// ════════════════════════════════════════════════════════════════════════════
+// LECTURA PAGINADA — evita el tope de filas de la API de Supabase
+// ────────────────────────────────────────────────────────────────────────────
+// La API corta cada respuesta en N filas (ajuste "Max rows", 1000 por defecto).
+// Un .select() sin paginar devuelve sólo las primeras N filas SIN avisar: el
+// resto de los datos simplemente no aparece en pantalla. Con ~1300 notas
+// cargadas, las últimas quedaban invisibles (ej.: todo el Segundo Período).
+// leerTodo() pide la tabla por páginas hasta que no viene nada más.
+// Pide un orden explícito porque sin ORDER BY la paginación puede repetir o
+// saltear filas entre páginas.
+async function leerTodo(tabla, columnas, opciones){
+  const o = opciones || {};
+  const orden = o.orden || ['id'];
+  const PAG = 1000;
+  let desde = 0, acum = [];
+  for(;;){
+    let q = sb.from(tabla).select(columnas);
+    orden.forEach(col => { q = q.order(col, { ascending: true }); });
+    if(o.filtro) q = o.filtro(q);
+    const { data, error } = await q.range(desde, desde + PAG - 1);
+    if(error) throw new Error(tabla + ': ' + error.message);
+    if(!data || data.length === 0) break;
+    acum = acum.concat(data);
+    desde += data.length;          // avanza por lo realmente recibido
+    if(desde > 500000) break;      // tope de seguridad
+  }
+  return acum;
+}
 
 // Carga alumnos, materias y usuarios desde Supabase y los pone en las
 // variables locales. También refresca el header.
@@ -4426,18 +5087,16 @@ async function cargarDatosDesdeSupabase(){
 
   try {
     // 1. ALUMNOS — leer todos los activos del año en curso
-    const { data: alumnosDB, error: errAl } = await sb.from('alumnos')
-      // Solo los booleanos de inclusión: alcanzan para los chips CUD/DAI/PPI.
-      // NO se traen cud_numero, cud_diagnostico, cud_vencimiento, dai_nombre,
-      // dai_institucion, dai_contacto, ppi_fecha, adaptaciones_curriculares ni
-      // observaciones_inclusion: son datos de salud (Ley 25.326) y GEI no los
-      // usa en ninguna pantalla. Antes se descargaban al navegador de cada
-      // docente y quedaban legibles desde la consola.
-      .select('id, nombre, grado, nivel, activo, tiene_cud, tiene_dai, tiene_ppi')
-      .eq('activo', true)
-      .order('grado')
-      .order('nombre');
-    if(errAl) throw new Error('Alumnos: ' + errAl.message);
+    // Solo los booleanos de inclusión: alcanzan para los chips CUD/DAI/PPI
+    // de badgesInclusion(), que es el único lugar donde se usan.
+    // NO se traen cud_numero, cud_diagnostico, cud_vencimiento, dai_nombre,
+    // dai_institucion, dai_contacto, ppi_fecha, adaptaciones_curriculares ni
+    // observaciones_inclusion: son datos de salud (Ley 25.326). Antes se
+    // descargaban al navegador de cada docente y quedaban legibles desde la
+    // consola, sin que ninguna pantalla los mostrara.
+    const alumnosDB = await leerTodo('alumnos',
+      'id, nombre, grado, nivel, activo, tiene_cud, tiene_dai, tiene_ppi',
+      { filtro: q => q.eq('activo', true), orden: ['grado','nombre','id'] });
 
     alumnos = (alumnosDB || []).map(a => ({
       id: a.id,                   // UUID
@@ -4451,12 +5110,9 @@ async function cargarDatosDesdeSupabase(){
     }));
 
     // 2. MATERIAS — leer todas las activas del año en curso y armar aps
-    const { data: materiasDB, error: errM } = await sb.from('materias')
-      .select('id, nombre, grado, area_pedagogica, orden')
-      .eq('activa', true)
-      .order('grado')
-      .order('orden');
-    if(errM) throw new Error('Materias: ' + errM.message);
+    const materiasDB = await leerTodo('materias',
+      'id, nombre, grado, area_pedagogica, orden',
+      { filtro: q => q.eq('activa', true), orden: ['grado','orden','id'] });
 
     // Reconstruir el mapa `aps` con las materias por grado.
     // Estructura: aps[nombreMateria] = [aprendizajes...] (vacío por ahora).
@@ -4479,11 +5135,12 @@ async function cargarDatosDesdeSupabase(){
 
     // 2.b APRENDIZAJES BASE (Res 796/25 + los que carga cada docente/coord/dir)
     //     RLS filtra automáticamente: aprobados + propios pendientes para docente
-    const { data: aprendizajesDB, error: errAp } = await sb.from('aprendizajes')
-      .select('id, materia_id, codigo, eje, sub_eje, nombre, origen, estado, orden, creado_por, activo')
-      .eq('activo', true)
-      .order('eje')
-      .order('orden');
+    let aprendizajesDB = null, errAp = null;
+    try {
+      aprendizajesDB = await leerTodo('aprendizajes',
+        'id, materia_id, codigo, eje, sub_eje, nombre, origen, estado, orden, creado_por, activo',
+        { filtro: q => q.eq('activo', true), orden: ['eje','orden','id'] });
+    } catch(e){ errAp = e; }
     if(errAp){
       console.warn('⚠ No se pudieron leer aprendizajes:', errAp.message);
       aprendizajesPorMateria = {};
@@ -4496,10 +5153,12 @@ async function cargarDatosDesdeSupabase(){
     }
 
     // 2.c EJES SUGERIDOS del DCP (para materias sin AB oficiales, como marco al cargar nuevos AB)
-    const { data: ejesDB, error: errEj } = await sb.from('ejes_sugeridos')
-      .select('id, materia_id, eje, sub_eje, origen, orden, activo')
-      .eq('activo', true)
-      .order('orden');
+    let ejesDB = null, errEj = null;
+    try {
+      ejesDB = await leerTodo('ejes_sugeridos',
+        'id, materia_id, eje, sub_eje, origen, orden, activo',
+        { filtro: q => q.eq('activo', true), orden: ['orden','id'] });
+    } catch(e){ errEj = e; }
     if(errEj){
       console.warn('⚠ No se pudieron leer ejes_sugeridos:', errEj.message);
       ejesSugeridosPorMateria = {};
@@ -4512,10 +5171,10 @@ async function cargarDatosDesdeSupabase(){
     }
 
     // 3. USUARIOS (docentes/admin/direccion/coordinador) → se vuelcan a `docentes`
-    const { data: usuariosDB, error: errU } = await sb.from('usuarios')
-      .select('id, email, nombre, rol')
-      .in('rol', ['docente','admin','direccion','coordinador','desarrollador']);
-    if(errU) throw new Error('Usuarios: ' + errU.message);
+    const usuariosDB = await leerTodo('usuarios',
+      'id, email, nombre, rol',
+      { filtro: q => q.in('rol', ['docente','admin','direccion','coordinador','desarrollador']),
+        orden: ['id'] });
 
     docentes = (usuariosDB || []).map(u => ({
       id: u.id,
@@ -4528,8 +5187,12 @@ async function cargarDatosDesdeSupabase(){
     // 4. ASIGNACIONES — leer toda la tabla docente_asignaciones y anidarlas por email
     //    (PASO 3.4c: para que la tab Docentes muestre quién da qué)
     //    PASO 3.4b: guardar también en window._todasLasAsignaciones para el panel de alumnos
-    const { data: asignacionesDB, error: errAs } = await sb.from('docente_asignaciones')
-      .select('id, email, nombre_completo, rol, tipo_asignacion, grado, materia, observaciones');
+    let asignacionesDB = null, errAs = null;
+    try {
+      asignacionesDB = await leerTodo('docente_asignaciones',
+        'id, email, nombre_completo, rol, tipo_asignacion, grado, materia, observaciones',
+        { orden: ['id'] });
+    } catch(e){ errAs = e; }
     if(errAs){
       console.warn('⚠ No se pudieron leer todas las asignaciones:', errAs.message);
       window._todasLasAsignaciones = [];
@@ -4549,8 +5212,12 @@ async function cargarDatosDesdeSupabase(){
 
     // 5. EVALUACIONES + NOTAS — PASO 3.4d/3.4e: leer de Supabase y mapear al formato interno
     //    PASO 3.4e v2: evaluaciones_aprendizajes many-to-many (una eval puede evaluar N AB)
-    const { data: evalsDB, error: errE } = await sb.from('evaluaciones')
-      .select('id, materia, grado, periodo, tipo, subtipo, descripcion, fecha, ano_escolar, docente_email, created_at');
+    let evalsDB = null, errE = null;
+    try {
+      evalsDB = await leerTodo('evaluaciones',
+        'id, materia, grado, periodo, tipo, subtipo, descripcion, fecha, ano_escolar, docente_email, created_at',
+        { orden: ['id'] });
+    } catch(e){ errE = e; }
     if(errE){
       console.warn('⚠ No se pudieron leer evaluaciones:', errE.message);
       evaluaciones = [];
@@ -4558,7 +5225,7 @@ async function cargarDatosDesdeSupabase(){
       evaluaciones = (evalsDB || []).map(e => ({
         id:          e.id,
         materia:     e.materia,
-        grado:       gradoAUI(e.grado),
+        grado:       e.grado,
         periodo:     e.periodo,
         tipo:        e.tipo,
         subtipo:     e.subtipo,
@@ -4574,8 +5241,12 @@ async function cargarDatosDesdeSupabase(){
     }
 
     // 5.b EVALUACIONES_APRENDIZAJES — relación muchos-a-muchos
-    const { data: evalApDB, error: errEa } = await sb.from('evaluaciones_aprendizajes')
-      .select('evaluacion_id, aprendizaje_id');
+    let evalApDB = null, errEa = null;
+    try {
+      evalApDB = await leerTodo('evaluaciones_aprendizajes',
+        'evaluacion_id, aprendizaje_id',
+        { orden: ['evaluacion_id','aprendizaje_id'] });
+    } catch(e){ errEa = e; }
     if(errEa){
       console.warn('⚠ No se pudieron leer evaluaciones_aprendizajes:', errEa.message);
     } else {
@@ -4599,8 +5270,12 @@ async function cargarDatosDesdeSupabase(){
       });
     }
 
-    const { data: notasDB, error: errN } = await sb.from('notas')
-      .select('id, evaluacion_id, alumno_id, nota, ausente, docente_email');
+    let notasDB = null, errN = null;
+    try {
+      notasDB = await leerTodo('notas',
+        'id, evaluacion_id, alumno_id, nota, ausente, docente_email',
+        { orden: ['id'] });
+    } catch(e){ errN = e; }
     if(errN){
       console.warn('⚠ No se pudieron leer notas:', errN.message);
     } else {
@@ -4621,8 +5296,34 @@ async function cargarDatosDesdeSupabase(){
       });
     }
 
-    // 6. SOE — qué alumnos de mis grados están en seguimiento y con qué
-    //    orientación pedagógica para el aula (chip "SOE" del listado).
+    // ── Convivencia AEC: faltas y reconocimientos ───────────────────────────
+    // Si las tablas no existen o RLS las bloquea, la app sigue andando igual:
+    // las columnas quedan en cero y se avisa por consola.
+    try {
+      convRegistros = await leerTodo('registros',
+        'id, alumno_id, cat, texto, gravedad, aspecto, equiv, fecha, periodo, ano_escolar, docente_nombre',
+        { orden: ['id'] });
+    } catch(e){
+      convRegistros = [];
+      console.warn('⚠ No se pudieron leer faltas de convivencia:', e.message);
+    }
+    try {
+      convReconocimientos = await leerTodo('reconocimientos',
+        'id, alumno_id, virtud_nombre, ejemplo, detalle, fecha, periodo, ano_escolar, docente_nombre',
+        { orden: ['id'] });
+    } catch(e){
+      convReconocimientos = [];
+      console.warn('⚠ No se pudieron leer reconocimientos:', e.message);
+    }
+    // Valoraciones ajustadas a mano en la pestaña "Informe GEI" de Convivencia.
+    // Convivencia las guarda en `app_state`, una fila por usuario, dentro del
+    // JSON `data.overrides`. Se leen TODAS las filas y se juntan; si dos
+    // usuarios ajustaron el mismo eje, gana la fila guardada más tarde.
+    await cargarValoracionesDeAppState();
+    indexarConvivencia();
+
+    // SOE — qué alumnos de mis grados están en seguimiento y con qué
+    // orientación pedagógica para el aula (chip "SOE" del listado).
     await cargarOrientacionSoe();
 
     // Resumen en consola y header
@@ -4644,6 +5345,7 @@ async function cargarDatosDesdeSupabase(){
     console.log('  Ejes sugeridos DCP:', nEjes, '(materias con ejes:', Object.keys(ejesSugeridosPorMateria).length, ')');
     console.log('  Usuarios:', nDoc);
     console.log('  Evaluaciones:', nEv, '· Notas:', nNo);
+    console.log('  Convivencia: ', convRegistros.length, 'faltas ·', convReconocimientos.length, 'reconocimientos');
 
   } catch(e){
     console.error('❌ Error cargando datos desde Supabase:', e);
@@ -4691,8 +5393,8 @@ const PRIORIDADES_SOE = {
 };
 
 // Formatea una fecha de Supabase para mostrar en Argentina.
-// Las columnas tipo `date` llegan como "2026-12-03" y new Date() las lee en UTC,
-// lo que hacía que se mostrara el día anterior. Esto lo evita.
+// Las columnas tipo `date` llegan como "2026-12-03" y new Date() las lee en
+// UTC, lo que hacía que se mostrara el día anterior. Esto lo evita.
 function fechaAR(valor, conHora){
   if(!valor) return '—';
   const s = String(valor);
@@ -4811,8 +5513,8 @@ async function enviarDerivacionSOE(alumnoId){
       prioridad: prioridad,
       confidencial: confidencial,
       abierto_por: usuarioActual.id,
-      // El docente que deriva queda como involucrado: es lo que después le permite
-      // seguir el caso desde esta tab y ver las entradas que el SOE le autorice.
+      // El docente que deriva queda como involucrado: es lo que después le
+      // permite seguir el caso desde esta tab y ver lo que el SOE le autorice.
       docentes_involucrados: [usuarioActual.email],
       fecha_apertura: new Date().toISOString().slice(0,10)
     }).select().single();
@@ -4890,9 +5592,9 @@ async function abrirDetalleCasoSoe(casoId){
   const est = ESTADOS_SOE[c.estado] || {label: c.estado, color: '#6b7280'};
   const pri = PRIORIDADES_SOE[c.prioridad] || {label: c.prioridad, color: '#6b7280'};
 
-  // Leer SOLO las entradas autorizadas por la psicopedagoga asignada (en acuerdo
-  // con Dirección). El filtro va en la consulta y además se repite en el cliente:
-  // el docente nunca tiene que ver una entrada privada del equipo SOE.
+  // Leer SOLO las entradas autorizadas por la psicopedagoga asignada (en
+  // acuerdo con Dirección). El filtro va en la consulta y además se repite en
+  // el cliente: el docente nunca tiene que ver una entrada privada del SOE.
   let entradas = [];
   try {
     const { data, error } = await sb.from('casos_soe_entradas')
@@ -5015,96 +5717,6 @@ document.addEventListener('DOMContentLoaded', function(){
   if(email) email.addEventListener('keypress', (e) => { if(e.key === 'Enter') pass.focus(); });
   if(pass) pass.addEventListener('keypress', (e) => { if(e.key === 'Enter') hacerLoginGEI(); });
 });
-
-// ════════════════════════════════════════════════════════════════════════════
-// CHAT IA — Edge Function vía Supabase (seguro, sin exponer API key)
-// ════════════════════════════════════════════════════════════════════════════
-// chatLoading ya declarado arriba
-function setSug(t){ const el=document.getElementById('chatInput'); if(el) el.value=t; }
-
-async function enviarChat(){
-  const inp=document.getElementById('chatInput'); if(!inp) return;
-  const msg=inp.value.trim();
-  if(!msg||chatLoading) return;
-  inp.value=''; chatLoading=true;
-  const btn=document.getElementById('btnEnviar'); if(btn) btn.disabled=true;
-  appendMsg('user',msg);
-
-  // Armar contexto para la IA
-  const mats = Object.keys(aps||{}).filter(m=>m!=='Convivencia');
-  const sys=`Sos un asistente docente del nivel primario de Mendoza (Res. 1949-DGE-22/Res. 3556-DGE-2019). Notas de 0 a 10 con decimales.
-Alumnos: ${(alumnos||[]).slice(0,30).map(a=>'ID:'+a.id+' '+a.nombre+'('+a.grado+')').join(' | ')}
-Evaluaciones recientes: ${(evaluaciones||[]).slice(-10).map(e=>e.materia+'/'+e.periodo+'/'+e.subtipo+'('+e.fecha+')').join(' | ')||'Ninguna'}
-Materias: ${mats.join(', ')}
-Períodos: ${PERIODOS.join(', ')}
-Si el docente pide cargar una nota, respondé confirmando y agregá al final: ACCION_JSON: {"tipo":"cargar_nota","datos":{"alumnoId":X,"materia":"...","periodo":"...","nota":N}}
-Respondé en español, breve y claro.`;
-
-  try{
-    // Obtener token de sesión de Supabase
-    if(!sb){ appendMsg('bot','❌ Sin conexión a Supabase. Recargá la página.'); chatLoading=false; if(btn) btn.disabled=false; return; }
-    const { data:{ session } } = await sb.auth.getSession();
-    if(!session||!session.access_token){
-      appendMsg('bot','❌ No estás logueado. Iniciá sesión para usar el asistente IA.');
-      chatLoading=false; if(btn) btn.disabled=false; return;
-    }
-
-    const res = await fetch(SB_URL+'/functions/v1/chat-ia', {
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'Authorization':'Bearer '+session.access_token
-      },
-      body: JSON.stringify({ system:sys, message:msg })
-    });
-
-    if(!res.ok){
-      const errData = await res.json().catch(()=>({}));
-      if(res.status===401) appendMsg('bot','❌ Sesión expirada. Recargá la página e iniciá sesión de nuevo.');
-      else if(res.status===429) appendMsg('bot','⏳ Demasiadas consultas. Esperá un momento y volvé a intentar.');
-      else appendMsg('bot','❌ Error '+res.status+': '+(errData.error||'Error desconocido'));
-    } else {
-      const data = await res.json();
-      let texto = (data.content||[]).map(b=>b.text||'').join('')||'Sin respuesta.';
-      const match = texto.match(/ACCION_JSON:\s*(\{[\s\S]*?\})/);
-      if(match){ try{ ejecutarAccionIA(JSON.parse(match[1])); }catch(e){} }
-      texto = texto.replace(/ACCION_JSON:[\s\S]*$/,'').trim();
-      appendMsg('bot',texto);
-    }
-  }catch(e){
-    appendMsg('bot','❌ Error de conexión. Verificá tu internet y que hayas iniciado sesión.');
-  }
-  chatLoading=false; if(btn) btn.disabled=false;
-}
-
-function appendMsg(tipo,texto){
-  const box=document.getElementById('chatMsgs'); if(!box) return;
-  const div=document.createElement('div');
-  div.style.cssText='margin-bottom:10px;';
-  if(tipo==='user'){
-    div.innerHTML='<div style="background:#e3f2fd;padding:8px 12px;border-radius:10px;max-width:80%;margin-left:auto;font-size:13px">'+escH(texto)+'</div>';
-  } else {
-    div.innerHTML='<div style="font-size:10px;color:var(--text3);margin-bottom:2px">🤖 Asistente</div><div style="background:#f0f0f0;padding:8px 12px;border-radius:10px;max-width:85%;font-size:13px">'+escH(texto)+'</div>';
-  }
-  box.appendChild(div); box.scrollTop=box.scrollHeight;
-}
-
-function ejecutarAccionIA(a){
-  if(a.tipo==='cargar_nota'){
-    const{alumnoId,materia,periodo,nota}=a.datos||{};
-    if(!alumnoId||!materia||!periodo||nota===undefined) return;
-    // Crear evaluación de cierre con la nota indicada por IA
-    const al = alumnos.find(x=>x.id===alumnoId);
-    if(!al) return;
-    let ev = evaluaciones.find(e=>e.materia===materia && e.grado===al.grado && e.periodo===periodo && e.tipo==='cierre');
-    if(!ev){
-      ev={id:Date.now(),materia,grado:al.grado,periodo,tipo:'cierre',subtipo:'Cierre de período',descripcion:'Nota cargada por asistente IA',fecha:new Date().toISOString().split('T')[0],ap:'',notas:{},ausentes:[]};
-      evaluaciones.push(ev);
-    }
-    ev.notas[alumnoId]=Math.round(parseFloat(nota)*100)/100;
-    appendMsg('bot','✅ Nota '+nota+' cargada para '+al.nombre+' en '+materia+' ('+periodo+').');
-  }
-}
 
 
 </script>
