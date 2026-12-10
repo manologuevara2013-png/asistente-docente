@@ -245,7 +245,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10b</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <button id="btnRecargar" onclick="recargarDatos()" style="padding:6px 10px;background:#2e5e3f;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600" title="Recargar datos desde Supabase">🔄 Recargar</button>
@@ -4721,7 +4721,8 @@ async function cargarMisCasosSoe(){
     const btnTab = document.getElementById('btnTabMisCasosSoe');
     const badge = document.getElementById('badgeMisCasosSoe');
     if(btnTab){
-      btnTab.style.display = (misAsignaciones.some(a => ['titular','materia'].includes(a.tipo_asignacion))) ? '' : 'none';
+      // Solo mostrar la tab SOE si el docente TIENE casos asignados
+      btnTab.style.display = (misCasosSoe.length > 0) ? '' : 'none';
     }
     if(badge){
       const pendientes = misCasosSoe.filter(c => c.estado !== 'cerrado').length;
@@ -5002,7 +5003,14 @@ async function cargarDatosDesdeSupabase(){
   try {
     // 1. ALUMNOS — leer todos los activos del año en curso
     const alumnosDB = await leerTodo('alumnos',
-      'id, nombre, grado, nivel, activo, tiene_cud, cud_numero, cud_diagnostico, cud_vencimiento, tiene_dai, dai_nombre, dai_institucion, dai_contacto, tiene_ppi, ppi_fecha, adaptaciones_curriculares, observaciones_inclusion',
+    // Solo los booleanos de inclusión: alcanzan para los chips CUD/DAI/PPI
+    // de badgesInclusion(), que es el único lugar donde se usan.
+    // NO se traen cud_numero, cud_diagnostico, cud_vencimiento, dai_nombre,
+    // dai_institucion, dai_contacto, ppi_fecha, adaptaciones_curriculares ni
+    // observaciones_inclusion: son datos de salud (Ley 25.326). Antes se
+    // descargaban al navegador de cada docente y quedaban legibles desde la
+    // consola, sin que ninguna pantalla los mostrara.
+      'id, nombre, grado, nivel, activo, tiene_cud, tiene_dai, tiene_ppi',
       { filtro: q => q.eq('activo', true), orden: ['grado','nombre','id'] });
 
     alumnos = (alumnosDB || []).map(a => ({
@@ -5011,18 +5019,9 @@ async function cargarDatosDesdeSupabase(){
       grado: gradoAUI(a.grado),   // "1º grado" → "1°"
       nivel: a.nivel,
       tiene_cud: !!a.tiene_cud,
-      cud_numero: a.cud_numero,
-      cud_diagnostico: a.cud_diagnostico,
-      cud_vencimiento: a.cud_vencimiento,
       tiene_dai: !!a.tiene_dai,
-      dai_nombre: a.dai_nombre,
-      dai_institucion: a.dai_institucion,
-      dai_contacto: a.dai_contacto,
       tiene_ppi: !!a.tiene_ppi,
-      ppi_fecha: a.ppi_fecha,
-      adaptaciones_curriculares: a.adaptaciones_curriculares,
-      observaciones_inclusion: a.observaciones_inclusion,
-      _db: a   // objeto original de Supabase
+      _db: a   // objeto original de Supabase (ya sin los campos de salud)
     }));
 
     // 2. MATERIAS — leer todas las activas del año en curso y armar aps
@@ -5139,7 +5138,7 @@ async function cargarDatosDesdeSupabase(){
       evaluaciones = (evalsDB || []).map(e => ({
         id:          e.id,
         materia:     e.materia,
-        grado:       e.grado,
+        grado:       gradoAUI(e.grado),
         periodo:     e.periodo,
         tipo:        e.tipo,
         subtipo:     e.subtipo,
