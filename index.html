@@ -180,6 +180,32 @@ input.nota-inp:focus{outline:2px solid var(--blue)}
 .msj-filtro{background:#fff;border:1px solid var(--border);color:var(--text2)}
 .msj-filtro.active{background:var(--pri);color:#fff;border-color:var(--pri)}
 
+/* ═══ ANECDOTARIO ═══ */
+.anec-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.4fr);gap:16px;align-items:start}
+@media(max-width:900px){.anec-grid{grid-template-columns:1fr}}
+.anec-ayuda{font-size:12px;color:var(--text2);background:#f4f7fa;border-left:4px solid var(--pri);padding:8px 10px;border-radius:6px;margin-bottom:10px;line-height:1.45}
+.anec-lbl{display:block;font-size:12px;font-weight:700;color:var(--pri);margin-bottom:4px}
+.anec-txt{width:100%;resize:vertical;font-family:inherit;font-size:14px}
+.anec-tip{font-size:11px;color:var(--text2);margin-top:3px}
+.anec-alumnos{max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;font-size:13px}
+.anec-alumnos:empty{display:none}
+.anec-alumnos div{padding:6px 10px;cursor:pointer;border-bottom:1px solid #f2f2f2}
+.anec-alumnos div:hover{background:#eaf4ff}
+.anec-alumnos .anec-g{display:inline-block;min-width:26px;font-weight:700;color:var(--pri)}
+.anec-chip{display:inline-flex;align-items:center;gap:6px;background:#e8eef7;color:#1d3a5f;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:600}
+.anec-chip b{cursor:pointer;color:#a34434}
+.anec-tipo{border:1.5px solid var(--border);background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--text2)}
+.anec-tipo.active{border-color:var(--pri);background:var(--pri);color:#fff;font-weight:600}
+.anec-lista{max-height:640px;overflow-y:auto}
+.anec-item{padding:10px 14px;border-bottom:1px solid var(--border);border-left:4px solid #c7d0d8}
+.anec-item.t-positivo{border-left-color:#4CAF50}
+.anec-item.t-a_acompanar{border-left-color:#e08a3c}
+.anec-item.t-aprendizaje{border-left-color:#1976D2}
+.anec-meta{font-size:11px;color:var(--text3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.anec-hecho{font-size:14px;margin:5px 0 2px;white-space:pre-wrap;word-wrap:break-word;color:var(--text)}
+.anec-extra{font-size:12px;color:var(--text2);margin-top:3px;white-space:pre-wrap;word-wrap:break-word}
+.anec-extra b{color:var(--pri)}
+
 /* ═══ PERMISOS POR ROL ═══ */
 body.rol-docente .admin-only,
 body.rol-psicopedagoga .admin-only { display: none !important; }
@@ -260,7 +286,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10d</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10e</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <button id="btnRecargar" onclick="recargarDatos()" style="padding:6px 10px;background:#2e5e3f;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600" title="Recargar datos desde Supabase">🔄 Recargar</button>
@@ -273,6 +299,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <button class="active" id="btnTabCursadas" onclick="showTab('cursadas')">📝 Registro de Notas</button>
   <button onclick="showTab('alumnos')">👨‍🎓 Alumnos</button>
   <button onclick="showTab('docentes')">👩‍🏫 Docentes y mensajes <span id="badgeMensajes" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
+  <button onclick="showTab('anecdotario')">📒 Anecdotario</button>
   <button onclick="showTab('informes')">📊 Informes</button>
   <button id="btnTabMisCasosSoe" onclick="showTab('misCasosSoe')" style="display:none">📥 Mis casos SOE <span id="badgeMisCasosSoe" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
   <button onclick="showTab('auditoria')">📋 Auditoría</button>
@@ -493,6 +520,98 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
     <div class="card-body" style="padding:0">
       <div style="font-size:12px;color:var(--text2);padding:8px 14px;border-bottom:1px solid var(--border)">ℹ️ Listado informativo. Las altas y cambios de usuarios se hacen desde <b>Convivencia AEC</b>. Con <b>✉️</b> le escribís a esa persona.</div>
       <div id="docentesLista"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: ANECDOTARIO (registro anecdótico de aula) ═══ -->
+<div id="tab-anecdotario" class="hidden">
+  <div class="anec-grid">
+    <!-- Nueva anotación -->
+    <div class="card" id="anecCardForm">
+      <div class="card-head"><h2 id="anecTituloForm">📒 Nueva anotación</h2></div>
+      <div class="card-body">
+        <div class="anec-ayuda">Un <b>registro anecdótico</b> cuenta un hecho puntual y significativo de un alumno, tal como pasó. Primero el <b>hecho</b>; tu opinión va aparte. Lo firma tu usuario.</div>
+
+        <label class="anec-lbl">👤 Alumno <span style="color:#a34434">*</span></label>
+        <div id="anecAlumnoElegido" style="display:none;margin-bottom:6px"></div>
+        <div id="anecBuscadorAlumno">
+          <div class="row" style="margin-bottom:4px">
+            <select class="sel" id="anecGradoForm" onchange="anecRenderBuscador()" style="max-width:120px">
+              <option value="">Todo el nivel</option>
+              <option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option><option>6°</option><option>7°</option>
+            </select>
+            <input class="inp" id="anecBuscarAlumno" placeholder="🔎 Buscar alumno por nombre…" oninput="anecRenderBuscador()" style="flex:1;min-width:140px" autocomplete="off">
+          </div>
+          <div id="anecListaAlumnos" class="anec-alumnos"></div>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <div style="flex:1;min-width:130px">
+            <label class="anec-lbl">📅 Fecha <span style="color:#a34434">*</span></label>
+            <input class="inp" type="date" id="anecFecha" style="width:100%">
+          </div>
+          <div style="flex:1;min-width:100px">
+            <label class="anec-lbl">🕐 Hora <span style="color:#a34434">*</span></label>
+            <input class="inp" type="time" id="anecHora" style="width:100%">
+          </div>
+        </div>
+
+        <label class="anec-lbl" style="margin-top:10px">📍 Lugar <span style="color:#a34434">*</span></label>
+        <div class="row">
+          <select class="sel" id="anecLugar" style="flex:1;min-width:160px"></select>
+          <button class="btn btn-outline btn-sm" type="button" onclick="anecMostrarNuevoLugar()" title="Agregar un lugar a la lista">＋ Lugar</button>
+        </div>
+        <div id="anecNuevoLugarBox" class="row" style="display:none;margin-top:6px">
+          <input class="inp" id="anecNuevoLugar" maxlength="60" placeholder="Ej.: Campo de deportes" style="flex:1;min-width:140px" onkeydown="if(event.key==='Enter'){event.preventDefault();anecAgregarLugar();}">
+          <button class="btn btn-green btn-sm" type="button" onclick="anecAgregarLugar()">Agregar</button>
+        </div>
+
+        <label class="anec-lbl" style="margin-top:10px">🏷 Tipo</label>
+        <div id="anecTipos" class="row" style="gap:6px"></div>
+
+        <label class="anec-lbl" style="margin-top:10px">📝 ¿Qué pasó? (el hecho) <span style="color:#a34434">*</span></label>
+        <textarea id="anecDesc" class="inp anec-txt" rows="4" maxlength="3000" placeholder="Contá lo que viste y escuchaste: qué hizo o dijo, con quién, en qué actividad. Ej.: «Durante el recreo ayudó a levantarse a un compañero de 3° que se cayó y lo acompañó a preceptoría.»"></textarea>
+        <div class="anec-tip">💡 Escribí hechos, no juicios: en vez de <i>«es agresivo»</i>, <i>«empujó a un compañero en la fila»</i>.</div>
+
+        <label class="anec-lbl" style="margin-top:10px">💭 Interpretación / comentario <span style="color:var(--text3);font-weight:400">(opcional)</span></label>
+        <textarea id="anecInterp" class="inp anec-txt" rows="2" maxlength="2000" placeholder="Tu lectura del hecho: por qué te parece significativo, si se repite, qué virtud o dificultad muestra."></textarea>
+
+        <label class="anec-lbl" style="margin-top:10px">✅ Acción tomada <span style="color:var(--text3);font-weight:400">(opcional)</span></label>
+        <textarea id="anecAccion" class="inp anec-txt" rows="2" maxlength="1000" placeholder="Ej.: Se conversó con el alumno. Se felicitó frente al grupo. Se avisó a la familia por cuaderno."></textarea>
+
+        <div class="row" style="justify-content:flex-end;margin-top:10px">
+          <button class="btn btn-outline btn-sm" id="anecBtnCancelar" style="display:none" onclick="anecLimpiarForm()">Cancelar edición</button>
+          <button class="btn btn-green" id="anecBtnGuardar" onclick="anecGuardar()">💾 Guardar anotación</button>
+        </div>
+        <div id="anecAviso" style="display:none;margin-top:8px;font-size:12px;padding:8px;border-radius:6px;font-weight:600"></div>
+      </div>
+    </div>
+
+    <!-- Registros -->
+    <div class="card">
+      <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2>📚 Registros</h2>
+        <div class="row">
+          <button class="btn btn-outline btn-sm" onclick="anecImprimir()" title="Imprimir lo que está filtrado">🖨 Imprimir</button>
+          <button class="btn btn-outline btn-sm" onclick="anecCargar(true)" title="Buscar registros nuevos">🔄</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding:10px 14px;border-bottom:1px solid var(--border)">
+        <div class="row">
+          <select class="sel" id="anecFiltroGrado" onchange="anecRenderLista()" style="max-width:120px">
+            <option value="">Todos los grados</option>
+            <option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option><option>6°</option><option>7°</option>
+          </select>
+          <select class="sel" id="anecFiltroTipo" onchange="anecRenderLista()" style="max-width:190px"><option value="">Todos los tipos</option></select>
+          <input class="inp" id="anecFiltroTexto" placeholder="🔎 Alumno o texto…" oninput="anecRenderLista()" style="flex:1;min-width:130px">
+          <label style="font-size:12px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="anecSoloMias" onchange="anecRenderLista()"> Solo las mías</label>
+        </div>
+        <div id="anecFiltroAlumnoChip" style="display:none;margin-top:6px"></div>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div id="anecLista" class="anec-lista"><div class="empty">Cargando…</div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1263,17 +1382,19 @@ function showTab(t){
       t==='alumnos'?txt.includes('alumno'):
       t==='docentes'?txt.includes('docente'):
       t==='informes'?txt.includes('informe'):
+      t==='anecdotario'?txt.includes('anecdotario'):
       t==='misCasosSoe'?txt.includes('mis casos soe'):
       t==='auditoria'?txt.includes('auditor'):
       t==='chat'?txt.includes('asistente'):
       txt.includes('config'));
   });
-  ['cursadas','alumnos','docentes','informes','misCasosSoe','auditoria','chat','config'].forEach(id=>{
+  ['cursadas','alumnos','docentes','anecdotario','informes','misCasosSoe','auditoria','chat','config'].forEach(id=>{
     const el=document.getElementById('tab-'+id);if(el)el.classList.toggle('hidden',id!==t);
   });
   if(t==='cursadas'){renderPerTabs();renderCursadas();}
   if(t==='alumnos')renderAlumnos();
   if(t==='docentes')renderDocentes();
+  if(t==='anecdotario')renderAnecdotario();
   if(t==='informes')iniciarPanelInformes();
   if(t==='misCasosSoe')renderMisCasosSoe();
   if(t==='auditoria')renderAuditoria();
@@ -5982,6 +6103,409 @@ document.addEventListener('DOMContentLoaded', function(){
   if(pass) pass.addEventListener('keypress', (e) => { if(e.key === 'Enter') hacerLoginGEI(); });
 });
 
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// ANECDOTARIO — registro anecdótico de aula (v2026-12-10e)
+// Tablas: public.anecdotario + public.anecdotario_lugares (ver anecdotario.sql)
+// El docente lo firma la base con su usuario. Se puede anotar sobre cualquier
+// alumno del nivel. Quién ve qué lo deciden las reglas RLS del SQL.
+// ════════════════════════════════════════════════════════════════════════════
+const ANEC_TIPOS = {
+  observacion: { txt:'👁 Observación',              corto:'Observación' },
+  positivo:    { txt:'🌱 Actitud positiva / virtud', corto:'Actitud positiva' },
+  a_acompanar: { txt:'🤝 Conducta a acompañar',      corto:'A acompañar' },
+  aprendizaje: { txt:'📚 Aprendizaje',               corto:'Aprendizaje' },
+  otro:        { txt:'📝 Otro',                      corto:'Otro' }
+};
+const ANEC_LUGARES_BASE = ['Aula','Patio / recreo','Oratorio / capilla','Salida escolar',
+  'Ingreso o salida del colegio','Comedor / kiosco','Biblioteca','Educación física / SUM',
+  'Laboratorio / sala de informática','Acto o celebración','Pasillo / escaleras','Baños'];
+const anec = {
+  lista: [],
+  lugares: [],            // nombres
+  disponible: null,       // false si falta correr el SQL
+  lugaresTabla: null,     // false si falta la tabla de lugares
+  alumnoSel: null,        // {id, nombre, grado}
+  filtroAlumno: null,     // id de alumno para ver su historial
+  tipo: 'observacion',
+  editandoId: null,
+  cargando: false,
+  iniciado: false
+};
+
+function anecYo(){ return usuarioLog ? String(usuarioLog.id) : ''; }
+function anecPuedoModerar(){ return usuarioActual && ['admin','direccion','desarrollador'].includes(usuarioActual.rol); }
+function anecAttr(t){ return escH(t).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function anecNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function anecDos(n){ return String(n).padStart(2,'0'); }
+function anecFechaLocal(d){ return d.getFullYear() + '-' + anecDos(d.getMonth()+1) + '-' + anecDos(d.getDate()); }
+function anecHoraLocal(d){ return anecDos(d.getHours()) + ':' + anecDos(d.getMinutes()); }
+function anecFechaTxt(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-AR', { weekday:'short', day:'2-digit', month:'2-digit', year:'numeric' }) +
+         ' · ' + d.toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit', hour12:false }) + ' h';
+}
+function anecAlumno(id){ return (alumnos || []).find(a => String(a.id) === String(id)); }
+function anecGradoDe(r){
+  const a = anecAlumno(r.alumno_id);
+  return a ? a.grado : gradoAUI(r.alumno_grado);
+}
+function anecAviso(txt, ok){
+  const el = document.getElementById('anecAviso');
+  if(!el) return;
+  el.style.display = 'block';
+  el.style.background = ok ? '#e8f5e9' : '#fdecea';
+  el.style.color = ok ? '#1b5e20' : '#7a2e22';
+  el.textContent = txt;
+  clearTimeout(anecAviso._t);
+  anecAviso._t = setTimeout(() => { el.style.display = 'none'; }, ok ? 3500 : 8000);
+}
+
+function renderAnecdotario(){
+  if(!anec.iniciado){
+    anec.iniciado = true;
+    const selT = document.getElementById('anecFiltroTipo');
+    if(selT) selT.innerHTML = '<option value="">Todos los tipos</option>' +
+      Object.keys(ANEC_TIPOS).map(k => `<option value="${k}">${ANEC_TIPOS[k].txt}</option>`).join('');
+    anecLimpiarForm();
+  }
+  anecRenderTipos();
+  anecRenderBuscador();
+  anecRenderLugares();
+  anecRenderLista();
+  anecCargar();
+}
+
+async function anecCargar(manual){
+  if(!sb || !usuarioLog || anec.cargando) return;
+  anec.cargando = true;
+  try {
+    const { data, error } = await sb.from('anecdotario')
+      .select('id, created_at, updated_at, alumno_id, alumno_nombre, alumno_grado, fecha_hora, lugar, tipo, descripcion, interpretacion, accion, docente_id, docente_nombre, docente_rol')
+      .order('fecha_hora', { ascending:false })
+      .limit(2000);
+    if(error){
+      if(msjEsFaltaTabla(error)){ anec.disponible = false; anecRenderLista(); return; }
+      throw error;
+    }
+    anec.disponible = true;
+    anec.lista = data || [];
+
+    const { data: lug, error: errL } = await sb.from('anecdotario_lugares').select('nombre').order('nombre');
+    if(errL){ anec.lugaresTabla = false; console.warn('⚠ Lugares del anecdotario:', errL.message); }
+    else { anec.lugaresTabla = true; anec.lugares = (lug || []).map(l => l.nombre); }
+    anecRenderLugares();
+    anecRenderLista();
+    if(manual) anecAviso('✓ Registros actualizados', true);
+  } catch(e){
+    console.error('Error cargando anecdotario:', e);
+    if(manual) anecAviso('⚠ No se pudieron cargar los registros: ' + (e.message || e), false);
+  } finally {
+    anec.cargando = false;
+  }
+}
+
+// ── Formulario ─────────────────────────────────────────────────────────────
+function anecRenderTipos(){
+  const box = document.getElementById('anecTipos');
+  if(!box) return;
+  box.innerHTML = Object.keys(ANEC_TIPOS).map(k =>
+    `<button type="button" class="anec-tipo${anec.tipo === k ? ' active' : ''}" onclick="anecElegirTipo('${k}')">${ANEC_TIPOS[k].txt}</button>`).join('');
+}
+function anecElegirTipo(k){ if(ANEC_TIPOS[k]){ anec.tipo = k; anecRenderTipos(); } }
+
+function anecRenderBuscador(){
+  const elegido = document.getElementById('anecAlumnoElegido');
+  const buscador = document.getElementById('anecBuscadorAlumno');
+  const lista = document.getElementById('anecListaAlumnos');
+  if(!lista) return;
+  if(anec.alumnoSel){
+    const a = anec.alumnoSel;
+    elegido.style.display = '';
+    elegido.innerHTML = `<span class="anec-chip">${escH(a.grado)} · ${escH(a.nombre)} <b title="Cambiar alumno" onclick="anecQuitarAlumno()">✕</b></span>`;
+    buscador.style.display = 'none';
+    return;
+  }
+  elegido.style.display = 'none';
+  buscador.style.display = '';
+  const g = document.getElementById('anecGradoForm').value;
+  const q = anecNorm(document.getElementById('anecBuscarAlumno').value.trim());
+  if(!g && !q){ lista.innerHTML = ''; return; }
+  const res = (alumnos || [])
+    .filter(a => (!g || a.grado === g) && (!q || anecNorm(a.nombre).includes(q)))
+    .sort((a,b) => String(a.grado).localeCompare(String(b.grado)) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  if(!res.length){ lista.innerHTML = '<div style="color:var(--text3);cursor:default">No hay alumnos con ese nombre.</div>'; return; }
+  const max = 60;
+  lista.innerHTML = res.slice(0, max).map(a =>
+    `<div onclick="anecElegirAlumno('${anecAttr(a.id)}')"><span class="anec-g">${escH(a.grado)}</span> ${escH(a.nombre)}</div>`).join('') +
+    (res.length > max ? `<div style="color:var(--text3);cursor:default">… y ${res.length - max} más. Escribí parte del nombre.</div>` : '');
+}
+function anecElegirAlumno(id){
+  const a = anecAlumno(id);
+  if(!a) return;
+  anec.alumnoSel = { id: a.id, nombre: a.nombre, grado: a.grado };
+  anecRenderBuscador();
+}
+function anecQuitarAlumno(){
+  anec.alumnoSel = null;
+  const inp = document.getElementById('anecBuscarAlumno');
+  if(inp) inp.value = '';
+  anecRenderBuscador();
+  if(inp) inp.focus();
+}
+
+function anecRenderLugares(extra){
+  const sel = document.getElementById('anecLugar');
+  if(!sel) return;
+  const actual = extra || sel.value;
+  let nombres = anec.lugares.length ? anec.lugares.slice() : ANEC_LUGARES_BASE.slice();
+  if(actual && !nombres.some(n => anecNorm(n) === anecNorm(actual))) nombres.push(actual);
+  // "Aula" primero, el resto alfabético
+  nombres = nombres.sort((a,b) => (a === 'Aula' ? -1 : b === 'Aula' ? 1 : a.localeCompare(b, 'es')));
+  sel.innerHTML = '<option value="">— Elegí el lugar —</option>' +
+    nombres.map(n => `<option value="${anecAttr(n)}">${escH(n)}</option>`).join('');
+  if(actual) sel.value = actual;
+}
+function anecMostrarNuevoLugar(){
+  const box = document.getElementById('anecNuevoLugarBox');
+  const ver = box.style.display === 'none';
+  box.style.display = ver ? 'flex' : 'none';
+  if(ver) document.getElementById('anecNuevoLugar').focus();
+}
+async function anecAgregarLugar(){
+  const inp = document.getElementById('anecNuevoLugar');
+  const nombre = inp.value.trim().replace(/\s+/g, ' ');
+  if(nombre.length < 2){ anecAviso('⚠ Escribí el nombre del lugar.', false); return; }
+  const ya = anec.lugares.concat(ANEC_LUGARES_BASE).find(n => anecNorm(n) === anecNorm(nombre));
+  if(ya){ anecRenderLugares(ya); document.getElementById('anecLugar').value = ya; inp.value = ''; anecMostrarNuevoLugar(); return; }
+  if(sb && anec.lugaresTabla !== false){
+    const { error } = await sb.from('anecdotario_lugares').insert({ nombre });
+    if(error && !String(error.code).includes('23505')){
+      anecAviso('⚠ No se pudo guardar el lugar en la lista común: ' + error.message, false);
+    }
+  }
+  if(!anec.lugares.includes(nombre)) anec.lugares.push(nombre);
+  anecRenderLugares(nombre);
+  document.getElementById('anecLugar').value = nombre;
+  inp.value = '';
+  anecMostrarNuevoLugar();
+  anecAviso('✓ Lugar agregado: ' + nombre, true);
+}
+
+function anecLimpiarForm(){
+  anec.editandoId = null;
+  anec.alumnoSel = null;
+  anec.tipo = 'observacion';
+  const ahora = new Date();
+  const set = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+  set('anecFecha', anecFechaLocal(ahora));
+  set('anecHora', anecHoraLocal(ahora));
+  set('anecLugar', '');
+  set('anecDesc', ''); set('anecInterp', ''); set('anecAccion', '');
+  set('anecBuscarAlumno', '');
+  const f = document.getElementById('anecFecha'); if(f) f.max = anecFechaLocal(ahora);
+  document.getElementById('anecTituloForm').textContent = '📒 Nueva anotación';
+  document.getElementById('anecBtnGuardar').textContent = '💾 Guardar anotación';
+  document.getElementById('anecBtnCancelar').style.display = 'none';
+  anecRenderTipos();
+  anecRenderBuscador();
+}
+
+async function anecGuardar(){
+  if(!sb || !usuarioLog){ anecAviso('⚠ Sin conexión con la plataforma.', false); return; }
+  if(anec.disponible === false){ anecAviso('⚠ Falta activar el anecdotario en Supabase.', false); return; }
+  const a = anec.alumnoSel;
+  const fecha = document.getElementById('anecFecha').value;
+  const hora = document.getElementById('anecHora').value;
+  const lugar = document.getElementById('anecLugar').value;
+  const descripcion = document.getElementById('anecDesc').value.trim();
+  const interpretacion = document.getElementById('anecInterp').value.trim();
+  const accion = document.getElementById('anecAccion').value.trim();
+  if(!a){ anecAviso('⚠ Elegí el alumno.', false); return; }
+  if(!fecha || !hora){ anecAviso('⚠ Completá fecha y hora.', false); return; }
+  if(!lugar){ anecAviso('⚠ Elegí el lugar.', false); return; }
+  if(descripcion.length < 5){ anecAviso('⚠ Contá qué pasó.', false); return; }
+  const cuando = new Date(fecha + 'T' + hora);
+  if(isNaN(cuando.getTime())){ anecAviso('⚠ La fecha u hora no es válida.', false); return; }
+  if(cuando.getTime() > Date.now() + 10 * 60000){ anecAviso('⚠ La fecha y hora no puede ser futura.', false); return; }
+
+  const fila = {
+    alumno_id: a.id,
+    fecha_hora: cuando.toISOString(),
+    lugar, tipo: anec.tipo, descripcion,
+    interpretacion: interpretacion || null,
+    accion: accion || null
+  };
+  const btn = document.getElementById('anecBtnGuardar');
+  btn.disabled = true;
+  try {
+    let res;
+    if(anec.editandoId){
+      res = await sb.from('anecdotario').update(fila).eq('id', anec.editandoId).select().maybeSingle();
+    } else {
+      res = await sb.from('anecdotario').insert(fila).select().maybeSingle();
+    }
+    if(res.error){
+      if(msjEsFaltaTabla(res.error)){ anec.disponible = false; anecRenderLista(); }
+      throw res.error;
+    }
+    const r = res.data;
+    if(r){
+      const i = anec.lista.findIndex(x => x.id === r.id);
+      if(i >= 0) anec.lista[i] = r; else anec.lista.unshift(r);
+      anec.lista.sort((x,y) => String(y.fecha_hora).localeCompare(String(x.fecha_hora)));
+    }
+    anecAviso(anec.editandoId ? '✓ Anotación actualizada' : '✓ Anotación guardada', true);
+    anecLimpiarForm();
+    anecRenderLista();
+    if(!r) anecCargar();
+  } catch(e){
+    console.error('Error guardando anotación:', e);
+    anecAviso('⚠ No se pudo guardar: ' + (e.message || e), false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function anecEditar(id){
+  const r = anec.lista.find(x => x.id === id);
+  if(!r || String(r.docente_id) !== anecYo()) return;
+  anec.editandoId = r.id;
+  const a = anecAlumno(r.alumno_id);
+  anec.alumnoSel = { id: r.alumno_id, nombre: a ? a.nombre : r.alumno_nombre, grado: a ? a.grado : gradoAUI(r.alumno_grado) };
+  anec.tipo = ANEC_TIPOS[r.tipo] ? r.tipo : 'otro';
+  const d = new Date(r.fecha_hora);
+  document.getElementById('anecFecha').value = anecFechaLocal(d);
+  document.getElementById('anecHora').value = anecHoraLocal(d);
+  anecRenderLugares(r.lugar);
+  document.getElementById('anecLugar').value = r.lugar;
+  document.getElementById('anecDesc').value = r.descripcion || '';
+  document.getElementById('anecInterp').value = r.interpretacion || '';
+  document.getElementById('anecAccion').value = r.accion || '';
+  document.getElementById('anecTituloForm').textContent = '✏️ Editando anotación';
+  document.getElementById('anecBtnGuardar').textContent = '💾 Guardar cambios';
+  document.getElementById('anecBtnCancelar').style.display = '';
+  anecRenderTipos();
+  anecRenderBuscador();
+  document.getElementById('anecCardForm').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+async function anecBorrar(id){
+  const r = anec.lista.find(x => x.id === id);
+  if(!r) return;
+  if(!confirm('¿Borrar esta anotación de ' + (r.alumno_nombre || 'el alumno') + '? No se puede deshacer.')) return;
+  const { error } = await sb.from('anecdotario').delete().eq('id', id);
+  if(error){ anecAviso('⚠ No se pudo borrar: ' + error.message, false); return; }
+  anec.lista = anec.lista.filter(x => x.id !== id);
+  if(anec.editandoId === id) anecLimpiarForm();
+  anecRenderLista();
+  anecAviso('✓ Anotación borrada', true);
+}
+
+// ── Listado ────────────────────────────────────────────────────────────────
+function anecVerAlumno(id){
+  anec.filtroAlumno = id;
+  anecRenderLista();
+}
+function anecFiltrados(){
+  const g = (document.getElementById('anecFiltroGrado') || {}).value || '';
+  const t = (document.getElementById('anecFiltroTipo') || {}).value || '';
+  const q = anecNorm(((document.getElementById('anecFiltroTexto') || {}).value || '').trim());
+  const mias = (document.getElementById('anecSoloMias') || {}).checked;
+  const yo = anecYo();
+  return anec.lista.filter(r =>
+    (!anec.filtroAlumno || String(r.alumno_id) === String(anec.filtroAlumno)) &&
+    (!g || anecGradoDe(r) === g) &&
+    (!t || r.tipo === t) &&
+    (!mias || String(r.docente_id) === yo) &&
+    (!q || anecNorm([r.alumno_nombre, r.descripcion, r.interpretacion, r.accion, r.lugar, r.docente_nombre].join(' ')).includes(q)));
+}
+function anecRenderLista(){
+  const cont = document.getElementById('anecLista');
+  if(!cont) return;
+  const card = document.getElementById('anecCardForm');
+  if(anec.disponible === false){
+    if(card) card.style.display = 'none';
+    cont.innerHTML = `<div class="empty"><div class="empty-icon">🛠️</div>
+      <p>El anecdotario todavía no está activado.</p>
+      <p style="font-size:12px;color:var(--text2)">Falta correr <b>anecdotario.sql</b> en Supabase (SQL Editor). Avisale a quien administra la plataforma.</p></div>`;
+    return;
+  }
+  if(card) card.style.display = '';
+
+  const chip = document.getElementById('anecFiltroAlumnoChip');
+  if(chip){
+    if(anec.filtroAlumno){
+      const a = anecAlumno(anec.filtroAlumno);
+      const r0 = anec.lista.find(r => String(r.alumno_id) === String(anec.filtroAlumno));
+      const nom = a ? a.grado + ' · ' + a.nombre : (r0 ? r0.alumno_nombre : 'Alumno');
+      chip.style.display = '';
+      chip.innerHTML = `<span class="anec-chip">📖 Historial de ${escH(nom)} <b title="Ver todos" onclick="anecVerAlumno(null)">✕</b></span>`;
+    } else { chip.style.display = 'none'; chip.innerHTML = ''; }
+  }
+
+  if(anec.disponible === null){ cont.innerHTML = '<div class="empty">Cargando…</div>'; return; }
+  const lista = anecFiltrados();
+  if(!lista.length){
+    cont.innerHTML = `<div class="empty"><div class="empty-icon">📒</div>
+      <p>${anec.lista.length ? 'No hay registros con esos filtros.' : 'Todavía no hay anotaciones que puedas ver.'}</p></div>`;
+    return;
+  }
+  const yo = anecYo();
+  cont.innerHTML = lista.map(r => {
+    const tipo = ANEC_TIPOS[r.tipo] || ANEC_TIPOS.otro;
+    const mio = String(r.docente_id) === yo;
+    const acciones = [];
+    if(!anec.filtroAlumno) acciones.push(`<button class="btn btn-outline btn-xs" onclick="anecVerAlumno('${anecAttr(r.alumno_id)}')" title="Ver todas las anotaciones de este alumno">📖 Historial</button>`);
+    if(mio) acciones.push(`<button class="btn btn-outline btn-xs" onclick="anecEditar(${Number(r.id)})">✏️ Editar</button>`);
+    if(mio || anecPuedoModerar()) acciones.push(`<button class="btn btn-outline btn-xs" style="color:#a34434" onclick="anecBorrar(${Number(r.id)})" title="Borrar">🗑</button>`);
+    return `<div class="anec-item t-${escH(r.tipo)}">
+      <div class="anec-meta">
+        <b style="color:var(--pri);font-size:13px">${escH(anecGradoDe(r))} · ${escH(r.alumno_nombre || '')}</b>
+        <span style="background:#eef1f5;padding:1px 7px;border-radius:8px">${tipo.txt}</span>
+      </div>
+      <div class="anec-meta" style="margin-top:2px">
+        <span>📅 ${anecFechaTxt(r.fecha_hora)}</span><span>·</span><span>📍 ${escH(r.lugar)}</span><span>·</span>
+        <span>✍️ ${mio ? 'vos' : escH(r.docente_nombre || '')}</span>
+        ${r.updated_at ? '<span title="Editada el ' + anecAttr(anecFechaTxt(r.updated_at)) + '">(editada)</span>' : ''}
+      </div>
+      <div class="anec-hecho">${escH(r.descripcion)}</div>
+      ${r.interpretacion ? `<div class="anec-extra"><b>💭 Interpretación:</b> ${escH(r.interpretacion)}</div>` : ''}
+      ${r.accion ? `<div class="anec-extra"><b>✅ Acción:</b> ${escH(r.accion)}</div>` : ''}
+      ${acciones.length ? `<div class="row" style="justify-content:flex-end;margin-top:4px">${acciones.join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function anecImprimir(){
+  const lista = anecFiltrados();
+  if(!lista.length){ anecAviso('⚠ No hay registros para imprimir con esos filtros.', false); return; }
+  const titulo = anec.filtroAlumno
+    ? 'Registro anecdótico — ' + (lista[0].alumno_nombre || '') + ' (' + anecGradoDe(lista[0]) + ')'
+    : 'Registro anecdótico';
+  const filas = lista.slice().reverse().map(r => `
+    <div class="it">
+      <div class="m"><b>${escH(anecGradoDe(r))} · ${escH(r.alumno_nombre || '')}</b> — ${escH((ANEC_TIPOS[r.tipo] || ANEC_TIPOS.otro).corto)}</div>
+      <div class="m">${escH(anecFechaTxt(r.fecha_hora))} · Lugar: ${escH(r.lugar)} · Registró: ${escH(r.docente_nombre || '')}</div>
+      <p><b>Hecho:</b> ${escH(r.descripcion)}</p>
+      ${r.interpretacion ? `<p><b>Interpretación:</b> ${escH(r.interpretacion)}</p>` : ''}
+      ${r.accion ? `<p><b>Acción tomada:</b> ${escH(r.accion)}</p>` : ''}
+    </div>`).join('');
+  const w = window.open('', '_blank');
+  if(!w){ anecAviso('⚠ El navegador bloqueó la ventana de impresión. Permití ventanas emergentes.', false); return; }
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escH(titulo)}</title>
+    <style>body{font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#222;margin:24px}
+    h1{font-size:16px;margin:0 0 2px}.sub{font-size:11px;color:#666;margin-bottom:14px}
+    .it{border-top:1px solid #ccc;padding:8px 0;page-break-inside:avoid}.m{font-size:11px;color:#444}
+    p{margin:4px 0;white-space:pre-wrap}.conf{margin-top:18px;font-size:10px;color:#777}</style></head><body>
+    <h1>${escH(titulo)}</h1>
+    <div class="sub">Colegio FASTA Juan Pablo II · ${lista.length} registro(s) · impreso el ${escH(new Date().toLocaleString('es-AR'))}</div>
+    ${filas}
+    <div class="conf">Documento interno y confidencial. Contiene datos personales de alumnos (Ley 25.326).</div>
+    <script>window.onload=function(){window.print();}<\/script></body></html>`);
+  w.document.close();
+}
 
 </script>
 </body>
