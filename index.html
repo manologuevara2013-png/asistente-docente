@@ -166,8 +166,10 @@ input.nota-inp:focus{outline:2px solid var(--blue)}
 }
 
 /* ═══ PERMISOS POR ROL ═══ */
-body.rol-docente .admin-only { display: none !important; }
-body.rol-docente .solo-lectura-banner { display: block !important; }
+body.rol-docente .admin-only,
+body.rol-psicopedagoga .admin-only { display: none !important; }
+body.rol-docente .solo-lectura-banner,
+body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
 .solo-lectura-banner { display:none; background:#FFF4D6; border-left:4px solid #C9A040; padding:10px 14px; margin:12px 0; border-radius:6px; font-size:13px; color:#5A4820; }
 
 /* ═══ PLANILLA COMPACTA (pestaña Alumnos) ═══════════════════════════════════
@@ -243,7 +245,7 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-11-21</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <button id="btnRecargar" onclick="recargarDatos()" style="padding:6px 10px;background:#2e5e3f;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600" title="Recargar datos desde Supabase">🔄 Recargar</button>
@@ -504,8 +506,6 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
           <option value="solicitado">Solicitado (pendiente)</option>
           <option value="abierto">Abierto</option>
           <option value="en_proceso">En proceso</option>
-          <option value="en_seguimiento">En seguimiento</option>
-          <option value="derivado">Derivado</option>
           <option value="cerrado">Cerrado</option>
         </select>
         <select id="filtroAreaMisCasosSoe" onchange="renderMisCasosSoe()" class="input input-sm">
@@ -519,7 +519,7 @@ body.rol-docente .solo-lectura-banner { display: block !important; }
     </div>
     <div class="card-body">
       <div style="background:#fff3e6;border-left:4px solid #d97706;padding:10px 14px;border-radius:4px;margin-bottom:12px;font-size:13px;color:#92400e">
-        ℹ️ Acá ves los casos SOE que derivaste y aquellos en los que te sumaron como docente involucrado. De cada caso ves <strong>únicamente las entradas que la psicopedagoga asignada autorizó, en acuerdo con Dirección</strong>. Podés aportar tus observaciones de aula; el legajo completo, los adjuntos y las intervenciones privadas del SOE quedan en el equipo profesional.
+        ℹ️ Acá ves los casos SOE donde participás como docente involucrado. Las entradas que ves son solo las que Dirección o la Psicopedagoga eligieron compartir. Podés escribir observaciones para aportar al caso.
       </div>
       <div id="listaMisCasosSoe"></div>
     </div>
@@ -640,7 +640,6 @@ let usuarioLog = null;
 let usuarioActual = null;
 let misAsignaciones = [];  // filas de docente_asignaciones del usuario logueado (PASO 3.4c)
 let misCasosSoe = [];       // casos SOE donde el docente está involucrado (PASO SOE colab)
-let soeOrientacion = {};    // { alumno_id: {area, orientacion, actualizada} } — chip SOE del listado
 
 try {
   if (window.supabase && window.supabase.createClient) {
@@ -2672,8 +2671,7 @@ function verHistorialAlumno(id){
     html += `</tbody></table>`;
   }
   const totalEvs = evaluaciones.filter(e => e.notas[al.id] !== undefined).length;
-  // Llamados reales de Convivencia AEC, no el contador viejo de localStorage.
-  const ll = sumarLlamados(convDeAlumno(al.id, null).faltas);
+  const ll = llamados[al.id] || 0;
   html += `<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
     <div style="background:#eef2f6;padding:8px 14px;border-radius:6px;font-size:12px"><strong>${totalEvs}</strong> evaluaciones</div>
     <div style="background:${ll>0?'#f8d7da':'#d4edda'};padding:8px 14px;border-radius:6px;font-size:12px"><strong>${ll}</strong> llamados de atención</div>
@@ -2882,7 +2880,8 @@ function renderDocentes(){
       'direccion':     '<span style="background:#D96F6F;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">DIRECCIÓN</span>',
       'coordinador':   '<span style="background:#4A9A6F;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">COORD</span>',
       'desarrollador': '<span style="background:#8B6DB3;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">DEV</span>',
-      'docente':       '<span style="background:#6B8FC2;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">DOCENTE</span>'
+      'docente':       '<span style="background:#6B8FC2;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">DOCENTE</span>',
+      'psicopedagoga': '<span style="background:#664d03;color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:700">PSICOPED.</span>'
     }[d.rol] || '';
 
     html+=`<tr>
@@ -3036,7 +3035,7 @@ async function agregarAsignacionDocente(docId){
     const { error } = await sb.from('docente_asignaciones').insert({
       nombre_completo: doc.nombre,
       email:           doc.email,
-      rol:             doc.rol === 'desarrollador' ? 'docente' : (['admin','direccion'].includes(doc.rol) ? doc.rol : 'docente'),
+      rol:             ['admin','direccion','coordinador','desarrollador','docente','psicopedagoga'].includes(doc.rol) ? doc.rol : 'docente',
       tipo_asignacion: tipo,
       grado:           grado || null,
       materia:         materia,
@@ -3560,9 +3559,7 @@ function renderInformeAlumnoLegacy(el, al){
   const g=al.grado;
   // PASO 3.4e+: materias reales de ese grado (vienen de Supabase)
   const mats = (window._materiasPorGrado || {})[g] || Object.keys(aps);
-  // Llamados reales de Convivencia AEC (todo el ciclo), no el contador viejo
-  // de localStorage que quedó vacío con la migración v3.1.
-  const ll = sumarLlamados(convDeAlumno(al.id, null).faltas);
+  const ll=llamados[al.id]||0;
 
   // Stats generales
   let promsPer={};
@@ -3626,43 +3623,23 @@ function renderInformeAlumnoLegacy(el, al){
   // Análisis
   html+=`<div class="informe-area" style="border-left-color:var(--orange)">
     <h4>🤝 Convivencia</h4><div class="informe-detalle">`;
-  // Faltas y reconocimientos reales, leídos de las tablas de Convivencia AEC.
-  let huboConv = false;
   PERIODOS.forEach(p=>{
-    const cv = convDeAlumno(al.id, p);
-    if(!cv.faltas.length && !cv.reconocimientos.length) return;
-    huboConv = true;
-    const valConv = notaConvivencia(al.id, g, p);
-    const llConv  = sumarLlamados(cv.faltas);
-    html+=`<div style="margin-top:8px"><strong>${p}</strong> — Convivencia: <span class="badge" style="background:${colorValoracion(valConv)};color:#fff">${valConv||'sin registros'}</span> <span style="font-size:12px;color:var(--text2)">${llConv} llamado${llConv===1?'':'s'} de atención · ${cv.reconocimientos.length} reconocimiento${cv.reconocimientos.length===1?'':'s'}</span></div>`;
-
-    if(cv.faltas.length){
-      html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Gravedad</th><th style="padding:3px 8px">Eje</th><th style="padding:3px 8px">Falta</th><th style="padding:3px 8px">Registró</th></tr></thead><tbody>`;
-      cv.faltas.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(r=>{
-        const grav = String(r.gravedad||'').toLowerCase();
-        const colorG = grav==='grave' ? 'var(--red)' : grav==='moderada' ? 'var(--orange)' : 'var(--text2)';
-        html+=`<tr><td style="padding:3px 8px;font-size:11px">${escH(r.fecha||'')}</td>
-          <td style="padding:3px 8px;font-size:11px;color:${colorG};font-weight:600">${escH(r.gravedad||'—')}</td>
-          <td style="padding:3px 8px;font-size:11px">${escH(EJES_CONV[r.aspecto] || r.aspecto || '—')}</td>
-          <td style="padding:3px 8px;font-size:11px">${escH(r.texto || r.cat || '')}</td>
-          <td style="padding:3px 8px;font-size:11px;color:var(--text3)">${escH(r.docente_nombre||'')}</td></tr>`;
-      });
-      html+=`</tbody></table>`;
-    }
-
-    if(cv.reconocimientos.length){
-      html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Virtud</th><th style="padding:3px 8px">Ejemplo</th><th style="padding:3px 8px">Registró</th></tr></thead><tbody>`;
-      cv.reconocimientos.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(r=>{
-        html+=`<tr><td style="padding:3px 8px;font-size:11px">${escH(r.fecha||'')}</td>
-          <td style="padding:3px 8px;font-size:11px;color:var(--green);font-weight:600">🌟 ${escH(r.virtud_nombre||'')}</td>
-          <td style="padding:3px 8px;font-size:11px">${escH(r.ejemplo || r.detalle || '')}</td>
-          <td style="padding:3px 8px;font-size:11px;color:var(--text3)">${escH(r.docente_nombre||'')}</td></tr>`;
-      });
-      html+=`</tbody></table>`;
-    }
+    const evsConv=convEventosAlumno(al.id,g,p);
+    if(!evsConv.length)return;
+    const valConv=notaConvivencia(al.id,g,p);const llConv=llamadosConvivencia(al.id,p);
+    html+=`<div style="margin-top:6px"><strong>${p}</strong> — Convivencia: <span class="badge" style="background:${colorValoracion(valConv)};color:#fff">${valConv||'sin registros'}</span> <span style="font-size:12px;color:var(--text2)">${llConv} llamado${llConv===1?'':'s'} de atención</span></div>`;
+    html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Tipo</th><th style="padding:3px 8px">Categoría</th><th style="padding:3px 8px">Descripción</th></tr></thead><tbody>`;
+    evsConv.forEach(e=>{
+      const ti=CONV_TIPOS.find(t=>t.id===e.tipo)||CONV_TIPOS[0];
+      html+=`<tr><td style="padding:3px 8px;font-size:11px">${e.fecha}</td><td style="padding:3px 8px;font-size:11px;color:${ti.color}">${ti.emoji} ${ti.label}</td>
+        <td style="padding:3px 8px;font-size:11px">${escH(e.categoria)}</td><td style="padding:3px 8px;font-size:11px">${escH(e.descripcion||'')}</td></tr>`;
+    });
+    html+=`</tbody></table>`;
   });
-  if(!huboConv){
-    html+=`<p style="font-size:12px;color:var(--text3)">Sin registros de convivencia cargados para este alumno en el ciclo lectivo.</p>`;
+  const llTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
+  if(!convEventos.filter(e=>e.alumnoId===al.id).length){
+    const ll=llamados[al.id]||0;
+    html+=`<p style="font-size:12px">Llamados de atención registrados (sistema anterior): <strong>${ll}</strong></p>`;
   }
   html+=`</div></div>`;
 
@@ -3673,20 +3650,15 @@ function renderInformeAlumnoLegacy(el, al){
   const matsMedia=mats.filter(m=>{const p=promedioAlumnoMatAnual(al.id,m,g);return p!==null&&p>=4&&p<7;});
   if(matsMedia.length) html+=`<p style="font-size:13px;margin-bottom:6px">📈 <strong>En desarrollo:</strong> ${matsMedia.join(', ')} (entre 4 y 7)</p>`;
   if(ll>1) html+=`<p style="font-size:13px">🔔 El alumno tiene <strong>${ll} llamados de atención</strong>. Se recomienda seguimiento del área de convivencia.</p>`;
-  // Análisis de convivencia, con los datos reales de Convivencia AEC
-  const totalConv = convDeAlumno(al.id, null);
-  const negTotal  = totalConv.faltas.length;
-  const posTotal  = totalConv.reconocimientos.length;
-  if(negTotal>2) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${negTotal} falta${negTotal===1?'':'s'} registrada${negTotal===1?'':'s'} (${ll} llamado${ll===1?'':'s'} de atención por gravedad). Se recomienda seguimiento y trabajo con la familia.</p>`;
-  if(posTotal>0) html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${posTotal} reconocimiento${posTotal===1?'':'s'} de virtudes registrado${posTotal===1?'':'s'}.</p>`;
-  // Ejes de la cultura del cuidado con más faltas
-  const catProblemas={};
-  totalConv.faltas.forEach(r=>{
-    const k = EJES_CONV[r.aspecto] || r.aspecto || 'Sin eje';
-    catProblemas[k]=(catProblemas[k]||0)+1;
-  });
+  // Convivencia analysis
+  const negTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
+  const posTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='positivo').length;
+  if(negTotal>2) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${negTotal} eventos negativos registrados. Se recomienda seguimiento y trabajo con la familia.</p>`;
+  if(posTotal>0) html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${posTotal} evento(s) positivo(s) de convivencia registrado(s).</p>`;
+  // Categorías problemáticas
+  const catProblemas={};convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').forEach(e=>{catProblemas[e.categoria]=(catProblemas[e.categoria]||0)+1;});
   const catList=Object.entries(catProblemas).sort((a,b)=>b[1]-a[1]);
-  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Ejes de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${escH(c)} (${n})`).join(', ')}</p>`;
+  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Áreas de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${c} (${n})`).join(', ')}</p>`;
   if(!fortalezas.length&&!debilidades.length&&!matsMedia.length) html+=`<p style="font-size:13px;color:var(--text3)">No hay suficientes evaluaciones cargadas para generar un análisis.</p>`;
   html+=`</div>`;
 
@@ -4049,9 +4021,7 @@ function renderPromocion(){
 
   fils.forEach(al=>{
     const nEvals=evaluaciones.filter(e=>Object.keys(e.notas).includes(String(al.id))).length;
-    // Faltas + reconocimientos reales de Convivencia AEC en todo el ciclo.
-    const cvProm=convDeAlumno(al.id, null);
-    const nConv=cvProm.faltas.length + cvProm.reconocimientos.length;
+    const nConv=convEventos.filter(e=>e.alumnoId===al.id).length;
     html+=`<tr>
       <td><strong>${escH(al.nombre)}</strong></td>
       <td class="center">${nEvals}</td>
@@ -4589,7 +4559,8 @@ async function cargarRolGEI(){
       'direccion': '🏛',
       'admin': '🏛',
       'coordinador': '📘',
-      'docente': '👨‍🏫'
+      'docente': '👨‍🏫',
+      'psicopedagoga': '👁'
     }[usuarioActual.rol] || '👤';
 
     const rolBg = {
@@ -4597,7 +4568,8 @@ async function cargarRolGEI(){
       'direccion':     '#D96F6F',
       'admin':         '#D96F6F',
       'coordinador':   '#4A9A6F',
-      'docente':       '#6B8FC2'
+      'docente':       '#6B8FC2',
+      'psicopedagoga': '#664d03'
     }[usuarioActual.rol] || '#999';
 
     document.getElementById('headerUsuario').innerHTML =
@@ -4679,84 +4651,13 @@ function gradoADB(gradoUI){
   return m ? m[1] + 'º grado' : gradoUI;
 }
 
-// Área del SOE en versión corta, para que el chip no ocupe media columna.
-const SOE_AREA_CORTA = {
-  'academico_psicopedagogico': 'Acad.',
-  'vocacional':                'Voc.',
-  'emocional_convivencial':    'Emoc.',
-  'familia_docentes':          'Fam.'
-};
-
-// Badge visual CUD / DAI / PPI / SOE para la tabla de alumnos
+// Badge visual CUD / DAI / PPI para la tabla de alumnos
 function badgesInclusion(al){
   const items = [];
   if(al.tiene_cud) items.push('<span title="Certificado Único de Discapacidad" style="display:inline-block;background:#2e5e3f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">CUD</span>');
   if(al.tiene_dai) items.push('<span title="Docente de Apoyo a la Inclusión" style="display:inline-block;background:#1d3a5f;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">DAI</span>');
   if(al.tiene_ppi) items.push('<span title="Proyecto Pedagógico Individual" style="display:inline-block;background:#c9b06a;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">PPI</span>');
-  // Chip SOE: el alumno está en seguimiento del Servicio de Orientación
-  // Escolar. Muestra solo el área resumida; el detalle útil (cómo trabajar
-  // con él en el aula) está detrás del clic. Nunca el motivo ni el legajo.
-  const soe = soeOrientacion[al.id];
-  if(soe){
-    const corta = SOE_AREA_CORTA[soe.area] || '';
-    const tieneTexto = !!(soe.orientacion && soe.orientacion.trim());
-    items.push(`<span onclick="verOrientacionSoe('${al.id}')"
-      title="${tieneTexto ? 'En seguimiento del SOE — tocá para ver las indicaciones para el aula' : 'En seguimiento del SOE — consultá con la psicopedagoga'}"
-      style="display:inline-block;background:#6a3b8a;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;margin-left:4px;font-weight:700;cursor:pointer">SOE${corta ? ' · ' + corta : ''}${tieneTexto ? ' 💡' : ''}</span>`);
-  }
   return items.join('');
-}
-
-// Trae, para los alumnos de los grados del docente logueado, qué chicos están
-// en seguimiento del SOE y la orientación pedagógica que la psicopedagoga
-// escribió para el aula. La función de Supabase devuelve solo esos tres
-// campos: no expone motivo, entradas ni adjuntos del caso.
-async function cargarOrientacionSoe(){
-  soeOrientacion = {};
-  if(!sb || !usuarioActual) return;
-  try {
-    const { data, error } = await sb.rpc('soe_orientacion_mis_alumnos');
-    if(error){ console.warn('⚠ No se pudo leer la orientación del SOE:', error.message); return; }
-    (data || []).forEach(r => {
-      soeOrientacion[r.alumno_id] = {
-        area: r.area,
-        orientacion: r.orientacion || '',
-        actualizada: r.actualizada || null
-      };
-    });
-    console.log('✓ Alumnos en seguimiento del SOE visibles para mí:', Object.keys(soeOrientacion).length);
-  } catch(e){ console.warn('⚠ Error cargando orientación SOE:', e); }
-}
-
-// Modal con la indicación pedagógica. Es lo único del caso que llega acá.
-function verOrientacionSoe(alumnoId){
-  const al = (alumnos || []).find(a => a.id === alumnoId);
-  const soe = soeOrientacion[alumnoId];
-  if(!soe) return;
-  const areaLarga = (typeof AREAS_SOE !== 'undefined' && AREAS_SOE[soe.area]) ? AREAS_SOE[soe.area] : soe.area;
-  const texto = (soe.orientacion || '').trim();
-  const html = `<div class="modal-overlay" onclick="if(event.target===this)this.remove()">
-    <div class="modal" style="max-width:560px">
-      <div class="modal-head" style="background:#6a3b8a"><h3>🧭 En seguimiento del SOE</h3><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
-      <div class="modal-body">
-        <p style="font-size:13px;margin-bottom:4px"><strong>${escH(al ? al.nombre : 'Alumno')}</strong>${al ? ' · ' + escH(al.grado) : ''}</p>
-        <p style="font-size:12px;color:#6b7280;margin-bottom:14px">Área: ${escH(areaLarga)}</p>
-        ${texto
-          ? `<div style="background:#f0f7f2;border-left:4px solid #2e5e3f;padding:12px 14px;border-radius:5px;font-size:13px;line-height:1.6;color:#1b4d2b">
-               <strong style="display:block;margin-bottom:6px">Indicaciones para el aula</strong>
-               ${escH(texto).replace(/\n/g,'<br>')}
-             </div>
-             ${soe.actualizada ? `<div style="font-size:11px;color:#6b7280;margin-top:6px">Actualizada: ${fechaAR(soe.actualizada)}</div>` : ''}`
-          : `<div style="background:#fff8e6;border-left:4px solid #c9a040;padding:12px 14px;border-radius:5px;font-size:13px;line-height:1.6;color:#92400e">
-               Todavía no hay indicaciones cargadas para el aula. Si necesitás saber cómo acompañar a este alumno, consultá con la psicopedagoga del grado.
-             </div>`}
-        <p style="font-size:11px;color:#6b7280;margin-top:14px;line-height:1.5">El motivo del caso, las intervenciones y los informes externos quedan en el equipo del SOE. Si necesitás más contexto para trabajar con este chico, hablalo con la psicopedagoga o con Dirección.</p>
-      </div>
-      <div class="modal-foot" style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end">
-        <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Cerrar</button>
-      </div>
-    </div></div>`;
-  document.body.insertAdjacentHTML('beforeend', html);
 }
 
 // Actualiza el badge de conexión del header.
@@ -4845,11 +4746,7 @@ async function cargarMisAsignaciones(){
       console.warn('⚠ No se pudieron leer asignaciones (docente_asignaciones):', error.message);
       return;
     }
-    // La tabla tiene grados en dos formatos según cuándo se cargó la fila
-    // ("7º grado" las viejas, "7°" las nuevas). Normalizamos al formato de la
-    // UI para que soyTitularDe(), misGradosVisibles() y los selectores
-    // coincidan con el grado de los alumnos.
-    misAsignaciones = (data || []).map(a => ({ ...a, grado: gradoAUI(a.grado) }));
+    misAsignaciones = data || [];
     console.log('✓ Asignaciones cargadas:', misAsignaciones.length, 'fila(s)');
     if(misAsignaciones.length){
       console.table(misAsignaciones.map(a => ({
@@ -4862,12 +4759,17 @@ async function cargarMisAsignaciones(){
 }
 
 // Helpers que leen usuarioActual.rol y responden si el usuario puede hacer algo
-function esDocenteSolo(){ return usuarioActual && usuarioActual.rol === 'docente'; }
+function esDocenteSolo(){ return usuarioActual && ['docente','psicopedagoga'].includes(usuarioActual.rol); }
 function esAdminDirCoord(){ return usuarioActual && ['admin','direccion','coordinador','desarrollador'].includes(usuarioActual.rol); }
 function esSoloDireccion(){ return usuarioActual && ['direccion','desarrollador'].includes(usuarioActual.rol); }
 
 // Helpers de consulta sobre misAsignaciones (todas devuelven [] o false si no aplica)
 function soyPsicopedagoga(){
+  // Dos caminos, para que funcione durante y despues de la migracion de rol:
+  //  1) rol propio en public.usuarios (rol = 'psicopedagoga')  ← forma nueva
+  //  2) alguna fila de docente_asignaciones con tipo_asignacion='psicopedagoga'
+  //     ← cuentas que todavia tienen rol='docente' (ej. Andrea Lopez)
+  if(usuarioActual && usuarioActual.rol === 'psicopedagoga') return true;
   return misAsignaciones.some(a => a.tipo_asignacion === 'psicopedagoga');
 }
 function misGradosTitulares(){
@@ -4929,7 +4831,7 @@ function aplicarPermisosUI(){
   if(!usuarioActual) return;
 
   // 1. Clase en el body — el CSS esconde elementos .admin-only cuando body.rol-docente
-  document.body.classList.remove('rol-docente','rol-admin','rol-direccion','rol-coordinador','rol-desarrollador');
+  document.body.classList.remove('rol-docente','rol-psicopedagoga','rol-admin','rol-direccion','rol-coordinador','rol-desarrollador');
   document.body.classList.add('rol-' + usuarioActual.rol);
   // Clase extra para psicopedagoga (modo lectura total)
   document.body.classList.toggle('modo-lectura', esModoLectura());
@@ -4954,7 +4856,19 @@ function aplicarPermisosUI(){
     const visibles = misGradosVisibles();
     if(visibles.length === 0){
       console.warn('⚠ El docente no tiene asignaciones cargadas en docente_asignaciones');
+      // Aviso visible: sin asignaciones la app se ve vacia y parece estar rota.
+      let avisoSin = document.getElementById('bannerSinAsignaciones');
+      if(!avisoSin){
+        avisoSin = document.createElement('div');
+        avisoSin.id = 'bannerSinAsignaciones';
+        avisoSin.style.cssText = 'background:#fdecea;border-bottom:2px solid #a34434;color:#7a2e22;padding:8px 16px;text-align:center;font-size:13px;font-weight:600';
+        avisoSin.innerHTML = '⚠ Todavía no tenés grados ni materias asignadas, así que no vas a ver alumnos ni notas. Pedile a Dirección o Coordinación que te cargue las asignaciones.';
+        const navSA = document.getElementById('mainNav');
+        if(navSA && navSA.parentNode) navSA.parentNode.insertBefore(avisoSin, navSA.nextSibling);
+      }
     } else {
+      const avisoViejo = document.getElementById('bannerSinAsignaciones');
+      if(avisoViejo) avisoViejo.remove();
       // 3a. Selector principal de Cursadas/Notas (#gGrado)
       const selGrado = document.getElementById('gGrado');
       if(selGrado){
@@ -5087,15 +5001,8 @@ async function cargarDatosDesdeSupabase(){
 
   try {
     // 1. ALUMNOS — leer todos los activos del año en curso
-    // Solo los booleanos de inclusión: alcanzan para los chips CUD/DAI/PPI
-    // de badgesInclusion(), que es el único lugar donde se usan.
-    // NO se traen cud_numero, cud_diagnostico, cud_vencimiento, dai_nombre,
-    // dai_institucion, dai_contacto, ppi_fecha, adaptaciones_curriculares ni
-    // observaciones_inclusion: son datos de salud (Ley 25.326). Antes se
-    // descargaban al navegador de cada docente y quedaban legibles desde la
-    // consola, sin que ninguna pantalla los mostrara.
     const alumnosDB = await leerTodo('alumnos',
-      'id, nombre, grado, nivel, activo, tiene_cud, tiene_dai, tiene_ppi',
+      'id, nombre, grado, nivel, activo, tiene_cud, cud_numero, cud_diagnostico, cud_vencimiento, tiene_dai, dai_nombre, dai_institucion, dai_contacto, tiene_ppi, ppi_fecha, adaptaciones_curriculares, observaciones_inclusion',
       { filtro: q => q.eq('activo', true), orden: ['grado','nombre','id'] });
 
     alumnos = (alumnosDB || []).map(a => ({
@@ -5104,9 +5011,18 @@ async function cargarDatosDesdeSupabase(){
       grado: gradoAUI(a.grado),   // "1º grado" → "1°"
       nivel: a.nivel,
       tiene_cud: !!a.tiene_cud,
+      cud_numero: a.cud_numero,
+      cud_diagnostico: a.cud_diagnostico,
+      cud_vencimiento: a.cud_vencimiento,
       tiene_dai: !!a.tiene_dai,
+      dai_nombre: a.dai_nombre,
+      dai_institucion: a.dai_institucion,
+      dai_contacto: a.dai_contacto,
       tiene_ppi: !!a.tiene_ppi,
-      _db: a   // objeto original de Supabase (ya sin los campos de salud)
+      ppi_fecha: a.ppi_fecha,
+      adaptaciones_curriculares: a.adaptaciones_curriculares,
+      observaciones_inclusion: a.observaciones_inclusion,
+      _db: a   // objeto original de Supabase
     }));
 
     // 2. MATERIAS — leer todas las activas del año en curso y armar aps
@@ -5173,7 +5089,7 @@ async function cargarDatosDesdeSupabase(){
     // 3. USUARIOS (docentes/admin/direccion/coordinador) → se vuelcan a `docentes`
     const usuariosDB = await leerTodo('usuarios',
       'id, email, nombre, rol',
-      { filtro: q => q.in('rol', ['docente','admin','direccion','coordinador','desarrollador']),
+      { filtro: q => q.in('rol', ['docente','psicopedagoga','admin','direccion','coordinador','desarrollador']),
         orden: ['id'] });
 
     docentes = (usuariosDB || []).map(u => ({
@@ -5197,11 +5113,9 @@ async function cargarDatosDesdeSupabase(){
       console.warn('⚠ No se pudieron leer todas las asignaciones:', errAs.message);
       window._todasLasAsignaciones = [];
     } else {
-      // Mismo criterio que en cargarMisAsignaciones: grado normalizado a "7°"
-      const asignacionesNorm = (asignacionesDB || []).map(a => ({ ...a, grado: gradoAUI(a.grado) }));
-      window._todasLasAsignaciones = asignacionesNorm;
+      window._todasLasAsignaciones = asignacionesDB || [];
       const porEmail = {};
-      asignacionesNorm.forEach(a => {
+      (asignacionesDB || []).forEach(a => {
         if(!porEmail[a.email]) porEmail[a.email] = [];
         porEmail[a.email].push(a);
       });
@@ -5322,10 +5236,6 @@ async function cargarDatosDesdeSupabase(){
     await cargarValoracionesDeAppState();
     indexarConvivencia();
 
-    // SOE — qué alumnos de mis grados están en seguimiento y con qué
-    // orientación pedagógica para el aula (chip "SOE" del listado).
-    await cargarOrientacionSoe();
-
     // Resumen en consola y header
     const nAl = alumnos.length;
     const nMat = (materiasDB || []).length;
@@ -5377,37 +5287,17 @@ const AREAS_SOE = {
 };
 
 const ESTADOS_SOE = {
-  'solicitado':     {label: 'Solicitado (pendiente)', color: '#d97706'},
-  'abierto':        {label: 'Abierto',                color: '#2e5e3f'},
-  'en_proceso':     {label: 'En proceso',             color: '#1d3a5f'},
-  'en_seguimiento': {label: 'En seguimiento',         color: '#1d3a5f'},
-  'derivado':       {label: 'Derivado',               color: '#6a3b8a'},
-  'cerrado':        {label: 'Cerrado',                color: '#6b7280'}
+  'solicitado':  {label: 'Solicitado (pendiente)', color: '#d97706'},
+  'abierto':     {label: 'Abierto',                color: '#2e5e3f'},
+  'en_proceso':  {label: 'En proceso',             color: '#1d3a5f'},
+  'cerrado':     {label: 'Cerrado',                color: '#6b7280'}
 };
 
 const PRIORIDADES_SOE = {
-  'baja':    {label: 'Baja',    color: '#6b7280'},
-  'media':   {label: 'Media',   color: '#d97706'},
-  'alta':    {label: 'Alta',    color: '#a34434'},
-  'urgente': {label: 'Urgente', color: '#8c1d12'}
+  'baja':   {label: 'Baja',   color: '#6b7280'},
+  'media':  {label: 'Media',  color: '#d97706'},
+  'alta':   {label: 'Alta',   color: '#a34434'}
 };
-
-// Formatea una fecha de Supabase para mostrar en Argentina.
-// Las columnas tipo `date` llegan como "2026-12-03" y new Date() las lee en
-// UTC, lo que hacía que se mostrara el día anterior. Esto lo evita.
-function fechaAR(valor, conHora){
-  if(!valor) return '—';
-  const s = String(valor);
-  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){
-    const [a,m,d] = s.split('-');
-    return `${d}/${m}/${a}`;
-  }
-  const dt = new Date(s);
-  if(isNaN(dt.getTime())) return '—';
-  return conHora
-    ? dt.toLocaleString('es-AR', {dateStyle:'short', timeStyle:'short'})
-    : dt.toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'});
-}
 
 // ─── Modal: Derivar al SOE ───────────────────────────────────────────────────
 function abrirModalDerivarSOE(alumnoId){
@@ -5513,10 +5403,7 @@ async function enviarDerivacionSOE(alumnoId){
       prioridad: prioridad,
       confidencial: confidencial,
       abierto_por: usuarioActual.id,
-      // El docente que deriva queda como involucrado: es lo que después le
-      // permite seguir el caso desde esta tab y ver lo que el SOE le autorice.
-      docentes_involucrados: [usuarioActual.email],
-      fecha_apertura: new Date().toISOString().slice(0,10)
+      fecha_apertura: new Date().toISOString()
     }).select().single();
 
     if(error) throw error;
@@ -5569,7 +5456,7 @@ function renderMisCasosSoe(){
     const nombreAl = al ? al.nombre + ' · ' + al.grado : '(alumno)';
     const est = ESTADOS_SOE[c.estado] || {label: c.estado, color: '#6b7280'};
     const pri = PRIORIDADES_SOE[c.prioridad] || {label: c.prioridad, color: '#6b7280'};
-    const fecha = fechaAR(c.updated_at || c.created_at);
+    const fecha = new Date(c.updated_at || c.created_at).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'});
     html += `<tr>
       <td><strong>${escH(nombreAl)}</strong></td>
       <td>${AREAS_SOE[c.area] || c.area}</td>
@@ -5592,18 +5479,15 @@ async function abrirDetalleCasoSoe(casoId){
   const est = ESTADOS_SOE[c.estado] || {label: c.estado, color: '#6b7280'};
   const pri = PRIORIDADES_SOE[c.prioridad] || {label: c.prioridad, color: '#6b7280'};
 
-  // Leer SOLO las entradas autorizadas por la psicopedagoga asignada (en
-  // acuerdo con Dirección). El filtro va en la consulta y además se repite en
-  // el cliente: el docente nunca tiene que ver una entrada privada del SOE.
+  // Leer entradas del caso (RLS filtra: solo las visibles)
   let entradas = [];
   try {
     const { data, error } = await sb.from('casos_soe_entradas')
       .select('id, caso_id, fecha, tipo, participantes, descripcion, acuerdos, proxima_accion, proxima_fecha, registrado_por, registrado_en, visible_para_docente')
       .eq('caso_id', casoId)
-      .eq('visible_para_docente', true)
       .order('registrado_en', { ascending: true });
     if(error){ console.warn('Error leyendo entradas:', error.message); }
-    else entradas = (data || []).filter(e => e.visible_para_docente === true);
+    else entradas = data || [];
   } catch(e){ console.warn(e); }
 
   const overlay = document.createElement('div');
@@ -5618,27 +5502,22 @@ async function abrirDetalleCasoSoe(casoId){
         <div style="background:#f3f4f6;padding:12px;border-radius:6px;margin-bottom:14px;font-size:13px">
           <div><strong>Área:</strong> ${AREAS_SOE[c.area] || c.area}</div>
           <div><strong>Estado:</strong> <span class="badge" style="background:${est.color};color:#fff">${est.label}</span> &nbsp; <strong>Prioridad:</strong> <span class="badge" style="background:${pri.color};color:#fff">${pri.label}</span></div>
-          <div><strong>Fecha apertura:</strong> ${fechaAR(c.fecha_apertura || c.created_at)}</div>
+          <div><strong>Fecha apertura:</strong> ${new Date(c.fecha_apertura || c.created_at).toLocaleDateString('es-AR')}</div>
           <div style="margin-top:6px"><strong>Motivo de apertura:</strong><br><span style="color:#374151">${escH(c.motivo_apertura || '')}</span></div>
-          ${c.estado === 'cerrado' && c.motivo_cierre ? `<div style="margin-top:8px;padding:8px 10px;background:#fff;border-left:3px solid #6b7280;border-radius:4px">
-            <strong>${/^DESCARTADA:/i.test(c.motivo_cierre) ? 'Solicitud descartada por el SOE' : 'Motivo de cierre'}:</strong><br>
-            <span style="color:#374151">${escH(c.motivo_cierre.replace(/^DESCARTADA:\s*/i,''))}</span>
-            ${c.fecha_cierre ? `<div style="font-size:11px;color:#6b7280;margin-top:4px">${fechaAR(c.fecha_cierre)}</div>` : ''}
-          </div>` : ''}
         </div>
 
         <h4 style="margin:12px 0 8px;color:#374151">💬 Seguimiento del caso</h4>
-        <div style="font-size:11px;color:#6b7280;margin-bottom:10px">Ves únicamente las entradas que la psicopedagoga asignada autorizó para este caso, en acuerdo con Dirección. El resto del legajo y los adjuntos quedan reservados al equipo SOE.</div>
+        <div style="font-size:11px;color:#6b7280;margin-bottom:10px">Solo ves las entradas que Dirección/Psicopedagoga eligieron compartir con vos.</div>
 
         <div id="listaEntradasCaso" style="max-height:340px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:4px;padding:8px">
-          ${entradas.length === 0 ? '<div style="padding:20px;text-align:center;color:#6b7280;font-size:13px">Todavía no hay información compartida en este caso. Cuando la psicopedagoga autorice una entrada, la vas a ver acá.</div>' : entradas.map(ent => `
-            <div style="border-left:3px solid #2e5e3f;padding:8px 12px;margin-bottom:8px;background:#fafafa;border-radius:4px">
+          ${entradas.length === 0 ? '<div style="padding:20px;text-align:center;color:#6b7280;font-size:13px">Todavía no hay entradas compartidas en este caso.</div>' : entradas.map(ent => `
+            <div style="border-left:3px solid ${ent.visible_para_docente ? '#2e5e3f' : '#d97706'};padding:8px 12px;margin-bottom:8px;background:#fafafa;border-radius:4px">
               <div style="font-size:11px;color:#6b7280">
-                ${fechaAR(ent.registrado_en || ent.fecha, true)} · ${escH(ent.tipo || 'observación')}
+                ${new Date(ent.registrado_en || ent.fecha).toLocaleString('es-AR')} · ${escH(ent.tipo || 'observación')}
               </div>
               <div style="margin-top:4px;font-size:13px;line-height:1.5">${escH(ent.descripcion || '').replace(/\n/g,'<br>')}</div>
               ${ent.acuerdos ? `<div style="margin-top:6px;font-size:12px;color:#374151"><strong>Acuerdos:</strong> ${escH(ent.acuerdos)}</div>` : ''}
-              ${ent.proxima_accion ? `<div style="font-size:12px;color:#374151"><strong>Próxima acción:</strong> ${escH(ent.proxima_accion)} ${ent.proxima_fecha ? '('+fechaAR(ent.proxima_fecha)+')' : ''}</div>` : ''}
+              ${ent.proxima_accion ? `<div style="font-size:12px;color:#374151"><strong>Próxima acción:</strong> ${escH(ent.proxima_accion)} ${ent.proxima_fecha ? '('+new Date(ent.proxima_fecha).toLocaleDateString('es-AR')+')' : ''}</div>` : ''}
             </div>
           `).join('')}
         </div>
@@ -5646,7 +5525,7 @@ async function abrirDetalleCasoSoe(casoId){
         ${c.estado !== 'cerrado' ? `
           <h4 style="margin:16px 0 8px;color:#374151">✏️ Agregar observación</h4>
           <div style="background:#eff6ff;border-left:4px solid #1d3a5f;padding:8px 12px;border-radius:4px;margin-bottom:10px;font-size:12px;color:#1e3a5f">
-            Tu observación queda visible para la psicopedagoga asignada, Dirección y los demás docentes involucrados en este caso. Escribí lo que observaste en el aula, de forma concreta y objetiva.
+            Tu observación quedará automáticamente visible para Dirección y Psicopedagoga.
           </div>
           <div class="form-row">
             <label>Tipo</label>
