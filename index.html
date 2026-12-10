@@ -165,6 +165,21 @@ input.nota-inp:focus{outline:2px solid var(--blue)}
   .stats-grid{grid-template-columns:repeat(2,1fr)}
 }
 
+/* ═══ MENSAJERÍA INTERNA ═══ */
+.msj-grid{display:grid;grid-template-columns:minmax(280px,1fr) minmax(320px,1.4fr);gap:16px;align-items:start}
+@media(max-width:900px){.msj-grid{grid-template-columns:1fr}}
+.msj-personas{max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:13px}
+.msj-personas label{display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer}
+.msj-chip{display:inline-block;background:#e8eef7;color:#1d3a5f;border-radius:12px;padding:2px 8px;font-size:11px;margin:0 4px 4px 0;font-weight:600}
+.msj-chip b{cursor:pointer;margin-left:4px;color:#a34434}
+.msj-bandeja{max-height:520px;overflow-y:auto}
+.msj-item{padding:10px 14px;border-bottom:1px solid var(--border)}
+.msj-item.nuevo{background:#fff8e6;border-left:4px solid #c9a040}
+.msj-meta{font-size:11px;color:var(--text3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.msj-texto{font-size:14px;margin:4px 0 2px;white-space:pre-wrap;word-wrap:break-word;color:var(--text)}
+.msj-filtro{background:#fff;border:1px solid var(--border);color:var(--text2)}
+.msj-filtro.active{background:var(--pri);color:#fff;border-color:var(--pri)}
+
 /* ═══ PERMISOS POR ROL ═══ */
 body.rol-docente .admin-only,
 body.rol-psicopedagoga .admin-only { display: none !important; }
@@ -245,7 +260,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10b</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-10d</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <button id="btnRecargar" onclick="recargarDatos()" style="padding:6px 10px;background:#2e5e3f;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600" title="Recargar datos desde Supabase">🔄 Recargar</button>
@@ -257,7 +272,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
 <div class="nav" id="mainNav" style="display:none">
   <button class="active" id="btnTabCursadas" onclick="showTab('cursadas')">📝 Registro de Notas</button>
   <button onclick="showTab('alumnos')">👨‍🎓 Alumnos</button>
-  <button onclick="showTab('docentes')">👩‍🏫 Docentes</button>
+  <button onclick="showTab('docentes')">👩‍🏫 Docentes y mensajes <span id="badgeMensajes" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
   <button onclick="showTab('informes')">📊 Informes</button>
   <button id="btnTabMisCasosSoe" onclick="showTab('misCasosSoe')" style="display:none">📥 Mis casos SOE <span id="badgeMisCasosSoe" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
   <button onclick="showTab('auditoria')">📋 Auditoría</button>
@@ -421,50 +436,64 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   </div>
 </div>
 
-<!-- ═══ TAB: DOCENTES ═══ -->
+<!-- ═══ TAB: DOCENTES (mensajería interna + plantel informativo) ═══ -->
 <div id="tab-docentes" class="hidden">
-  <div class="solo-lectura-banner">👁️ <b>Modo lectura</b> — como docente podés consultar el plantel pero no agregar ni modificar colegas. Si hay un cambio, pedile a Dirección o Coordinación.</div>
-  <div class="card admin-only">
-    <div class="card-head">
-      <h2>👩‍🏫 Plantel Docente</h2>
+  <div class="msj-grid">
+    <!-- Redactar -->
+    <div class="card" id="msjCardNuevo">
+      <div class="card-head"><h2>✉️ Nuevo aviso</h2></div>
+      <div class="card-body">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:8px">Mensajes cortos, tipo aviso (máx. <b>280</b> caracteres). Los lee solo a quien se lo mandás.</div>
+        <div class="row" style="margin-bottom:8px;font-size:13px">
+          <label style="cursor:pointer"><input type="radio" name="msjModo" value="todos" onchange="msjCambiarModo()" checked> 📢 Todo el cuerpo docente</label>
+          <label style="cursor:pointer"><input type="radio" name="msjModo" value="elegir" onchange="msjCambiarModo()"> 👥 Elegir personas</label>
+        </div>
+        <div id="msjSelector" style="display:none;margin-bottom:8px">
+          <div class="row" style="margin-bottom:6px">
+            <input class="inp" id="msjBuscar" placeholder="🔎 Buscar por nombre…" oninput="msjRenderSelector()" style="flex:1;min-width:140px">
+            <select class="sel" id="msjGrupo" onchange="msjElegirGrupo(this.value);this.value=''" style="max-width:170px">
+              <option value="">+ Agregar grupo…</option>
+              <option value="directivos">Dirección y coordinación</option>
+              <option value="titulares">Titulares de grado</option>
+              <option value="psico">Psicopedagogas</option>
+              <option value="ninguno">— Quitar a todos —</option>
+            </select>
+          </div>
+          <div id="msjElegidos" style="margin-bottom:6px;min-height:4px"></div>
+          <div id="msjListaPersonas" class="msj-personas"></div>
+        </div>
+        <textarea id="msjTexto" class="inp" maxlength="280" rows="3" placeholder="Ej.: Mañana la reunión de nivel pasa a las 8:30 en la biblioteca." oninput="msjContar()" style="width:100%;resize:vertical;font-family:inherit"></textarea>
+        <div class="row" style="justify-content:space-between;margin-top:6px">
+          <span id="msjContador" style="font-size:11px;color:var(--text3)">0 / 280</span>
+          <button class="btn btn-green" id="msjBtnEnviar" onclick="msjEnviar()">📨 Enviar</button>
+        </div>
+        <div id="msjAviso" style="display:none;margin-top:8px;font-size:12px;padding:8px;border-radius:6px;font-weight:600"></div>
+      </div>
     </div>
-    <div class="card-body">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
 
-        <!-- Excel docentes -->
-        <div class="import-zone">
-          <div style="font-weight:700;color:var(--blue);margin-bottom:8px;font-size:14px">📂 Cargar docentes desde Excel</div>
-          <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Subí un Excel con columnas: <strong>Nombre</strong> (obligatorio), <strong>Materia</strong> (opcional), <strong>Grado</strong> (opcional). Si no tienen materia/grado, se los asignás después.</p>
-          <div class="row">
-            <label class="btn btn-pri" style="cursor:pointer">📂 Elegir archivo<input type="file" accept=".xlsx,.xls" style="display:none" onchange="importarDocentes(this)"></label>
-            <button class="btn btn-outline btn-sm" onclick="descargarPlantillaDocentes()">⬇️ Plantilla</button>
-          </div>
-          <div id="importMsgDoc" style="margin-top:8px;font-size:12px;display:none;padding:8px;border-radius:6px;font-weight:600"></div>
+    <!-- Bandeja -->
+    <div class="card">
+      <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2>💬 Mensajes</h2>
+        <div class="row">
+          <button class="btn btn-sm msj-filtro active" data-f="recibidos" onclick="msjFiltrar('recibidos')">📥 Recibidos</button>
+          <button class="btn btn-sm msj-filtro" data-f="enviados" onclick="msjFiltrar('enviados')">📤 Enviados</button>
+          <button class="btn btn-outline btn-sm" onclick="msjCargar(true)" title="Buscar mensajes nuevos">🔄</button>
         </div>
-
-        <!-- Manual docentes -->
-        <div style="border:1px solid var(--border);border-radius:10px;padding:16px">
-          <div style="font-weight:700;color:var(--green);margin-bottom:8px;font-size:14px">✏️ Agregar manualmente</div>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <input class="inp" id="nuevoDocNombre" placeholder="Nombre completo del docente" style="width:100%">
-            <select class="sel" id="nuevoDocMateria" style="width:100%">
-              <option value="">— Materia (opcional) —</option>
-            </select>
-            <select class="sel" id="nuevoDocGrado" style="width:100%">
-              <option value="">— Grado (opcional) —</option>
-              <option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option><option>6°</option><option>7°</option>
-            </select>
-            <button class="btn btn-green" onclick="agregarDocente()" style="align-self:flex-start">+ Agregar docente</button>
-          </div>
-        </div>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div id="msjBandeja" class="msj-bandeja"><div class="empty">Cargando…</div></div>
       </div>
     </div>
   </div>
 
-  <!-- Lista de docentes -->
+  <!-- Plantel (solo informativo) -->
   <div class="card">
-    <div class="card-head"><h2>📋 Docentes registrados</h2></div>
-    <div class="card-body" style="padding:0" id="docentesLista"></div>
+    <div class="card-head"><h2>📋 Plantel</h2></div>
+    <div class="card-body" style="padding:0">
+      <div style="font-size:12px;color:var(--text2);padding:8px 14px;border-bottom:1px solid var(--border)">ℹ️ Listado informativo. Las altas y cambios de usuarios se hacen desde <b>Convivencia AEC</b>. Con <b>✉️</b> le escribís a esa persona.</div>
+      <div id="docentesLista"></div>
+    </div>
   </div>
 </div>
 
@@ -832,7 +861,6 @@ function hayAjusteConvivencia(alId, periodo){
   const e = ejesConvivencia(alId, periodo);
   return Object.keys(e).some(k => e[k].ajustada);
 }
-function convEventosAlumno(alId, grado, periodo){ return []; }
 
 // Lee las valoraciones ajustadas desde `app_state`, donde ya las guarda
 // Convivencia AEC. No crea ni escribe nada: el GEI sólo mira.
@@ -2671,10 +2699,10 @@ function verHistorialAlumno(id){
     html += `</tbody></table>`;
   }
   const totalEvs = evaluaciones.filter(e => e.notas[al.id] !== undefined).length;
-  const ll = llamados[al.id] || 0;
+  const ll = sumarLlamados(convDeAlumno(al.id, null).faltas);   // Convivencia AEC, año en curso
   html += `<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
     <div style="background:#eef2f6;padding:8px 14px;border-radius:6px;font-size:12px"><strong>${totalEvs}</strong> evaluaciones</div>
-    <div style="background:${ll>0?'#f8d7da':'#d4edda'};padding:8px 14px;border-radius:6px;font-size:12px"><strong>${ll}</strong> llamados de atención</div>
+    <div style="background:${ll>0?'#f8d7da':'#d4edda'};padding:8px 14px;border-radius:6px;font-size:12px"><strong>${ll}</strong> llamados de atención (Convivencia)</div>
   </div>`;
   html += `<div style="text-align:right;margin-top:16px">
     <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Cerrar</button>
@@ -2830,13 +2858,10 @@ function descargarPlantillaAlumnos(){
 // DOCENTES
 // ════════════════════════════════════════════════════════════════════════════
 function renderDocentes(){
-  // Llenar select de materia para agregar
-  const mats=Object.keys(aps);
-  document.getElementById('nuevoDocMateria').innerHTML=`<option value="">— Materia (opcional) —</option>`+mats.map(m=>`<option>${m}</option>`).join('');
-
+  msjRender();
   if(!docentes.length){
     document.getElementById('docentesLista').innerHTML=`<div class="empty" style="padding:24px"><div class="empty-icon">👩‍🏫</div>
-      <p>No hay docentes registrados.</p><p style="font-size:12px;color:var(--text2)">Cargá docentes desde Excel o agregarlos manualmente arriba.</p></div>`;
+      <p>No hay usuarios cargados.</p><p style="font-size:12px;color:var(--text2)">Las altas se hacen desde Convivencia AEC.</p></div>`;
     return;
   }
   let html='<table><thead><tr><th>Docente</th><th>Rol</th><th>Materia(s)</th><th>Grado(s)</th><th style="width:120px"></th></tr></thead><tbody>';
@@ -2889,9 +2914,8 @@ function renderDocentes(){
       <td class="center">${rolBadge}</td>
       <td style="font-size:12px">${matsStr}</td>
       <td class="center" style="font-size:12px">${gdsStr}</td>
-      <td class="center">${esDocenteSolo() ? '<span style="color:var(--text3);font-size:11px">—</span>' : `
-        <button class="btn btn-pri btn-xs" onclick="editarDocente('${d.id}')" title="Editar / Asignar">✏️ Asignar</button>
-        <button class="btn btn-red btn-xs" onclick="eliminarDocente('${d.id}')">✕</button>`}
+      <td class="center">${(usuarioLog && String(d.id)===String(usuarioLog.id)) ? '<span style="color:var(--text3);font-size:11px">vos</span>' : `<button class="btn btn-outline btn-xs" onclick="msjEscribirA('${d.id}')" title="Mandarle un mensaje">✉️</button>`}
+        ${esDocenteSolo() ? '' : `<button class="btn btn-pri btn-xs" onclick="editarDocente('${d.id}')" title="Ver / ajustar asignaciones">✏️ Asignar</button>`}
       </td>
     </tr>`;
   });
@@ -2917,6 +2941,346 @@ function eliminarDocente(id){
   // Limpiar docenteACargo si era este
   Object.keys(docenteACargo).forEach(g=>{if(docenteACargo[g]===id)delete docenteACargo[g];});
   guardarTodo();renderDocentes();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MENSAJERÍA INTERNA — avisos cortos entre todo el personal (v2026-12-10d)
+// Tablas: public.mensajes_internos + public.mensajes_leidos (ver mensajes_internos.sql)
+// RLS: cada uno lee lo que mandó, lo dirigido a él/ella y lo que va a todos.
+// ════════════════════════════════════════════════════════════════════════════
+const MSJ_MAX = 280;
+const MSJ_DIAS = 90;            // se muestran los mensajes de los últimos 90 días
+const msj = {
+  lista: [],                    // mensajes visibles (más nuevos primero)
+  leidos: new Set(),            // ids de mensajes que YO ya leí
+  lecturas: {},                 // {mensaje_id: [usuario_id,...]} quién leyó lo que yo mandé
+  filtro: 'recibidos',
+  elegidos: new Set(),          // destinatarios elegidos en "Elegir personas"
+  disponible: null,             // false si falta correr el SQL
+  canal: null,
+  timer: null,
+  cargando: false
+};
+
+function msjYo(){ return usuarioLog ? String(usuarioLog.id) : ''; }
+function msjPersona(id){ return (docentes || []).find(d => String(d.id) === String(id)); }
+function msjNombre(id){ const p = msjPersona(id); return p ? p.nombre : '(usuario sin cuenta)'; }
+function msjPuedoModerar(){ return usuarioActual && ['admin','direccion','desarrollador'].includes(usuarioActual.rol); }
+function msjModo(){ const r = document.querySelector('input[name="msjModo"]:checked'); return r ? r.value : 'todos'; }
+function msjDestinatariosPosibles(){
+  const yo = msjYo();
+  return (docentes || []).filter(d => String(d.id) !== yo)
+    .sort((a,b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+}
+function msjFecha(iso){
+  const d = new Date(iso), hoy = new Date();
+  const hm = d.toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
+  const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
+  if(d.toDateString() === hoy.toDateString()) return 'hoy ' + hm;
+  if(d.toDateString() === ayer.toDateString()) return 'ayer ' + hm;
+  return d.toLocaleDateString('es-AR', { day:'2-digit', month:'2-digit' }) + ' ' + hm;
+}
+function msjEsFaltaTabla(err){
+  const t = ((err && (err.code || '')) + ' ' + (err && err.message || '')).toLowerCase();
+  return t.includes('42p01') || t.includes('pgrst205') || t.includes('does not exist') || t.includes('could not find the table');
+}
+
+async function msjIniciar(){
+  if(!sb || !usuarioLog) return;
+  await msjCargar();
+  if(msj.disponible === false) return;
+  // Tiempo real: Supabase solo manda los mensajes que la RLS me deja ver
+  try {
+    if(msj.canal) sb.removeChannel(msj.canal);
+    msj.canal = sb.channel('mensajes-internos-' + msjYo())
+      .on('postgres_changes', { event:'INSERT', schema:'public', table:'mensajes_internos' }, p => {
+        const m = p.new;
+        if(!m || msj.lista.some(x => x.id === m.id)) return;
+        msj.lista.unshift(m);
+        msjActualizarBadge();
+        msjRender();
+        if(String(m.remitente_id) !== msjYo() && tabActual !== 'docentes') msjToast(m);
+      })
+      .on('postgres_changes', { event:'INSERT', schema:'public', table:'mensajes_leidos' }, p => {
+        const r = p.new;
+        if(!r) return;
+        if(String(r.usuario_id) === msjYo()){ msj.leidos.add(r.mensaje_id); msjActualizarBadge(); return; }
+        const arr = msj.lecturas[r.mensaje_id] || (msj.lecturas[r.mensaje_id] = []);
+        if(!arr.includes(String(r.usuario_id))){ arr.push(String(r.usuario_id)); if(msj.filtro === 'enviados') msjRender(); }
+      })
+      .subscribe();
+  } catch(e){ console.warn('⚠ Mensajería sin tiempo real:', e && e.message); }
+  // Respaldo por si el tiempo real se corta: revisar cada 2 minutos
+  if(msj.timer) clearInterval(msj.timer);
+  msj.timer = setInterval(() => { if(document.visibilityState === 'visible') msjCargar(); }, 120000);
+}
+
+async function msjCargar(manual){
+  if(!sb || !usuarioLog || msj.cargando) return;
+  msj.cargando = true;
+  try {
+    const desde = new Date(Date.now() - MSJ_DIAS * 864e5).toISOString();
+    const { data, error } = await sb.from('mensajes_internos')
+      .select('id, created_at, remitente_id, remitente_nombre, remitente_rol, para_todos, destinatarios, texto')
+      .gte('created_at', desde)
+      .order('created_at', { ascending:false })
+      .limit(300);
+    if(error){
+      if(msjEsFaltaTabla(error)){ msj.disponible = false; msjRender(); return; }
+      throw error;
+    }
+    msj.disponible = true;
+    msj.lista = data || [];
+    msj.leidos = new Set();
+    msj.lecturas = {};
+    const ids = msj.lista.map(m => m.id);
+    if(ids.length){
+      // La RLS devuelve mis lecturas + las lecturas de los mensajes que yo mandé
+      const { data: lec, error: errL } = await sb.from('mensajes_leidos')
+        .select('mensaje_id, usuario_id').in('mensaje_id', ids);
+      if(errL) console.warn('⚠ No se pudieron leer las lecturas:', errL.message);
+      (lec || []).forEach(r => {
+        if(String(r.usuario_id) === msjYo()) msj.leidos.add(r.mensaje_id);
+        else (msj.lecturas[r.mensaje_id] = msj.lecturas[r.mensaje_id] || []).push(String(r.usuario_id));
+      });
+    }
+    msjActualizarBadge();
+    msjRender();
+  } catch(e){
+    console.error('Error cargando mensajes:', e);
+    if(manual) msjAviso('⚠ No se pudieron cargar los mensajes: ' + (e.message || e), false);
+  } finally {
+    msj.cargando = false;
+  }
+}
+
+function msjNoLeidos(){
+  const yo = msjYo();
+  return msj.lista.filter(m => String(m.remitente_id) !== yo && !msj.leidos.has(m.id));
+}
+
+function msjActualizarBadge(){
+  const b = document.getElementById('badgeMensajes');
+  if(!b) return;
+  const n = msjNoLeidos().length;
+  b.textContent = n;
+  b.style.display = n ? 'inline-block' : 'none';
+}
+
+async function msjMarcarLeidos(lista){
+  if(!lista.length || !sb) return;
+  lista.forEach(m => msj.leidos.add(m.id));   // optimista: el badge baja ya
+  msjActualizarBadge();
+  try {
+    const filas = lista.map(m => ({ mensaje_id: m.id, usuario_id: msjYo() }));
+    const { error } = await sb.from('mensajes_leidos')
+      .upsert(filas, { onConflict: 'mensaje_id,usuario_id', ignoreDuplicates: true });
+    if(error) console.warn('⚠ No se pudo marcar como leído:', error.message);
+  } catch(e){ console.warn('⚠ No se pudo marcar como leído:', e && e.message); }
+}
+
+function msjRender(){
+  const band = document.getElementById('msjBandeja');
+  if(!band) return;
+  const card = document.getElementById('msjCardNuevo');
+  if(msj.disponible === false){
+    if(card) card.style.display = 'none';
+    band.innerHTML = `<div class="empty"><div class="empty-icon">🛠️</div>
+      <p>La mensajería todavía no está activada.</p>
+      <p style="font-size:12px;color:var(--text2)">Falta correr <b>mensajes_internos.sql</b> en Supabase (SQL Editor). Avisale a quien administra la plataforma.</p></div>`;
+    return;
+  }
+  if(card) card.style.display = '';
+  document.querySelectorAll('.msj-filtro').forEach(b => b.classList.toggle('active', b.dataset.f === msj.filtro));
+  if(msjModo() === 'elegir') msjRenderSelector();
+  msjContar();
+
+  if(msj.disponible === null){ band.innerHTML = '<div class="empty">Cargando…</div>'; return; }
+
+  const yo = msjYo();
+  const recibidos = msj.filtro === 'recibidos';
+  const lista = msj.lista.filter(m => recibidos ? String(m.remitente_id) !== yo : String(m.remitente_id) === yo);
+  if(!lista.length){
+    band.innerHTML = `<div class="empty"><div class="empty-icon">${recibidos ? '📭' : '📤'}</div>
+      <p>${recibidos ? 'No tenés mensajes en los últimos ' + MSJ_DIAS + ' días.' : 'Todavía no mandaste mensajes.'}</p></div>`;
+    return;
+  }
+  const totalPlantel = msjDestinatariosPosibles().length;
+  band.innerHTML = lista.map(m => {
+    const nuevo = recibidos && !msj.leidos.has(m.id);
+    const dest = m.destinatarios || [];
+    let para;
+    if(m.para_todos) para = '📢 para todos';
+    else if(recibidos) para = dest.length > 1 ? `👥 para vos y ${dest.length - 1} más` : '🔒 solo para vos';
+    else para = 'para ' + dest.map(id => escH(msjNombre(id))).join(', ');
+    let extra = '';
+    if(!recibidos){
+      const quien = msj.lecturas[m.id] || [];
+      const total = m.para_todos ? totalPlantel : dest.length;
+      const nombres = quien.map(msjNombre).join(', ');
+      extra = `<span title="${escH(nombres ? 'Leído por: ' + nombres : 'Nadie lo leyó todavía')}" style="cursor:help">👁 ${quien.length}/${total}</span>`;
+    }
+    const acciones = [];
+    if(recibidos && msjPersona(m.remitente_id)) acciones.push(`<button class="btn btn-outline btn-xs" onclick="msjEscribirA('${escH(m.remitente_id)}')">↩️ Responder</button>`);
+    if(!recibidos || msjPuedoModerar()) acciones.push(`<button class="btn btn-outline btn-xs" style="color:#a34434" onclick="msjBorrar(${Number(m.id)})" title="Borrar mensaje">🗑</button>`);
+    return `<div class="msj-item${nuevo ? ' nuevo' : ''}">
+      <div class="msj-meta">
+        ${recibidos ? `<b style="color:var(--pri);font-size:12px">${escH(m.remitente_nombre || msjNombre(m.remitente_id))}</b>${m.remitente_rol ? `<span style="text-transform:uppercase;font-size:9px;background:#eef1f5;padding:1px 6px;border-radius:8px">${escH(m.remitente_rol)}</span>` : ''}` : ''}
+        <span>${msjFecha(m.created_at)}</span><span>·</span><span>${para}</span>
+        ${nuevo ? '<span style="background:#c9a040;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;font-weight:700">NUEVO</span>' : ''}
+        ${extra}
+      </div>
+      <div class="msj-texto">${escH(m.texto)}</div>
+      ${acciones.length ? `<div class="row" style="justify-content:flex-end">${acciones.join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // Si la bandeja está a la vista, lo nuevo queda marcado como leído
+  // (sigue resaltado hasta la próxima vez que se dibuje).
+  if(recibidos && tabActual === 'docentes'){
+    const sinLeer = lista.filter(m => !msj.leidos.has(m.id));
+    if(sinLeer.length) msjMarcarLeidos(sinLeer);
+  }
+}
+
+function msjFiltrar(f){ msj.filtro = f; msjRender(); }
+
+function msjCambiarModo(){
+  const sel = document.getElementById('msjSelector');
+  if(sel) sel.style.display = msjModo() === 'elegir' ? '' : 'none';
+  if(msjModo() === 'elegir') msjRenderSelector();
+}
+
+function msjRenderSelector(){
+  const cont = document.getElementById('msjListaPersonas');
+  const chips = document.getElementById('msjElegidos');
+  if(!cont || !chips) return;
+  const filtro = (document.getElementById('msjBuscar').value || '').trim().toLowerCase();
+  const personas = msjDestinatariosPosibles();
+  const visibles = personas.filter(p => !filtro || String(p.nombre).toLowerCase().includes(filtro));
+  cont.innerHTML = visibles.length ? visibles.map(p => `<label>
+      <input type="checkbox" ${msj.elegidos.has(String(p.id)) ? 'checked' : ''} onchange="msjTogglePersona('${escH(p.id)}', this.checked)">
+      <span>${escH(p.nombre)}</span>
+      <span style="font-size:10px;color:var(--text3);text-transform:uppercase">${escH(p.rol || '')}</span>
+    </label>`).join('') : '<div style="color:var(--text3);padding:6px">Nadie coincide con la búsqueda.</div>';
+  chips.innerHTML = [...msj.elegidos].map(id =>
+    `<span class="msj-chip">${escH(msjNombre(id))}<b onclick="msjTogglePersona('${escH(id)}', false)" title="Quitar">×</b></span>`).join('')
+    || '<span style="font-size:11px;color:var(--text3)">Todavía no elegiste a nadie.</span>';
+}
+
+function msjTogglePersona(id, si){
+  if(si) msj.elegidos.add(String(id)); else msj.elegidos.delete(String(id));
+  msjRenderSelector();
+}
+
+function msjElegirGrupo(g){
+  if(!g) return;
+  if(g === 'ninguno'){ msj.elegidos.clear(); msjRenderSelector(); return; }
+  msjDestinatariosPosibles().forEach(p => {
+    const asigs = p.asignaciones || [];
+    const entra =
+      g === 'directivos' ? ['direccion','coordinador','admin'].includes(p.rol) :
+      g === 'titulares'  ? asigs.some(a => a.tipo_asignacion === 'titular') :
+      g === 'psico'      ? (p.rol === 'psicopedagoga' || asigs.some(a => a.tipo_asignacion === 'psicopedagoga')) : false;
+    if(entra) msj.elegidos.add(String(p.id));
+  });
+  msjRenderSelector();
+}
+
+function msjEscribirA(id){
+  if(tabActual !== 'docentes') showTab('docentes');
+  const r = document.querySelector('input[name="msjModo"][value="elegir"]');
+  if(r) r.checked = true;
+  msj.elegidos = new Set([String(id)]);
+  const b = document.getElementById('msjBuscar'); if(b) b.value = '';
+  msjCambiarModo();
+  const card = document.getElementById('msjCardNuevo');
+  if(card) card.scrollIntoView({ behavior:'smooth', block:'start' });
+  const t = document.getElementById('msjTexto'); if(t) setTimeout(() => t.focus(), 300);
+}
+
+function msjContar(){
+  const t = document.getElementById('msjTexto'), c = document.getElementById('msjContador');
+  if(!t || !c) return;
+  const n = t.value.length;
+  c.textContent = n + ' / ' + MSJ_MAX;
+  c.style.color = n > MSJ_MAX - 30 ? '#a34434' : 'var(--text3)';
+}
+
+function msjAviso(texto, ok){
+  const el = document.getElementById('msjAviso');
+  if(!el) return;
+  el.style.display = 'block';
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
+  el.style.background = ok ? '#e8f5e9' : '#ffebee';
+  el.textContent = texto;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+async function msjEnviar(){
+  if(!sb || !usuarioLog){ alert('Sin conexión con Supabase.'); return; }
+  const ta = document.getElementById('msjTexto');
+  const texto = (ta.value || '').trim();
+  if(!texto){ alert('Escribí el mensaje.'); ta.focus(); return; }
+  if(texto.length > MSJ_MAX){ alert('El mensaje es muy largo: máximo ' + MSJ_MAX + ' caracteres.'); return; }
+  const todos = msjModo() === 'todos';
+  const destinatarios = todos ? [] : [...msj.elegidos];
+  if(!todos && !destinatarios.length){ alert('Elegí al menos una persona.'); return; }
+  if(todos && !confirm('¿Mandar este aviso a todo el cuerpo docente (' + msjDestinatariosPosibles().length + ' personas)?')) return;
+  const btn = document.getElementById('msjBtnEnviar');
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const { data, error } = await sb.from('mensajes_internos')
+      .insert({ texto, para_todos: todos, destinatarios })
+      .select('id, created_at, remitente_id, remitente_nombre, remitente_rol, para_todos, destinatarios, texto')
+      .single();
+    if(error) throw error;
+    if(data && !msj.lista.some(x => x.id === data.id)) msj.lista.unshift(data);
+    ta.value = '';
+    msj.elegidos.clear();
+    const r = document.querySelector('input[name="msjModo"][value="todos"]'); if(r) r.checked = true;
+    msjCambiarModo();
+    msj.filtro = 'enviados';
+    msjRender();
+    msjAviso('✅ Mensaje enviado ' + (todos ? 'a todo el cuerpo docente.' : 'a ' + destinatarios.length + ' persona(s).'), true);
+  } catch(e){
+    console.error('Error enviando mensaje:', e);
+    msjAviso('⚠ No se pudo enviar: ' + (msjEsFaltaTabla(e) ? 'falta correr mensajes_internos.sql en Supabase.' : (e.message || e)), false);
+  } finally {
+    btn.disabled = false; btn.textContent = '📨 Enviar';
+  }
+}
+
+async function msjBorrar(id){
+  if(!confirm('¿Borrar este mensaje? Desaparece para todos los que lo recibieron.')) return;
+  try {
+    const { error } = await sb.from('mensajes_internos').delete().eq('id', id);
+    if(error) throw error;
+    msj.lista = msj.lista.filter(m => m.id !== id);
+    msjActualizarBadge();
+    msjRender();
+  } catch(e){
+    alert('⚠ No se pudo borrar: ' + (e.message || e));
+  }
+}
+
+function msjToast(m){
+  let t = document.getElementById('msjToast');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'msjToast';
+    t.style.cssText = 'position:fixed;right:16px;bottom:16px;max-width:320px;background:#1d3a5f;color:#fff;padding:12px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;z-index:9999;cursor:pointer';
+    t.onclick = () => { t.style.display = 'none'; showTab('docentes'); };
+    document.body.appendChild(t);
+  }
+  const txt = String(m.texto || '');
+  t.innerHTML = `<div style="font-size:11px;opacity:.8;margin-bottom:3px">💬 ${escH(m.remitente_nombre || 'Mensaje nuevo')}</div>
+    <div>${escH(txt.length > 120 ? txt.slice(0, 120) + '…' : txt)}</div>
+    <div style="font-size:10px;opacity:.7;margin-top:4px">Tocá para abrir</div>`;
+  t.style.display = 'block';
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.style.display = 'none'; }, 8000);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -3559,7 +3923,9 @@ function renderInformeAlumnoLegacy(el, al){
   const g=al.grado;
   // PASO 3.4e+: materias reales de ese grado (vienen de Supabase)
   const mats = (window._materiasPorGrado || {})[g] || Object.keys(aps);
-  const ll=llamados[al.id]||0;
+  // Convivencia AEC del año escolar en curso (todas los períodos juntos)
+  const cvAno = convDeAlumno(al.id, null);
+  const ll = sumarLlamados(cvAno.faltas);
 
   // Stats generales
   let promsPer={};
@@ -3576,7 +3942,7 @@ function renderInformeAlumnoLegacy(el, al){
     const prom=promsPer[p];
     html+=`<div class="stat-card"><div class="stat-val" style="color:${notaColor(prom)}">${formatN(prom)}</div><div class="stat-label">${p}</div></div>`;
   });
-  html+=`<div class="stat-card"><div class="stat-val" style="color:${ll>0?'var(--red)':'var(--green)'}">${ll}</div><div class="stat-label">Llamados de atención</div></div>`;
+  html+=`<div class="stat-card"><div class="stat-val" style="color:${ll>0?'var(--red)':'var(--green)'}">${ll}</div><div class="stat-label">Llamados de atención (Convivencia)</div></div>`;
   html+=``;
   html+=`</div>`;
 
@@ -3623,23 +3989,38 @@ function renderInformeAlumnoLegacy(el, al){
   // Análisis
   html+=`<div class="informe-area" style="border-left-color:var(--orange)">
     <h4>🤝 Convivencia</h4><div class="informe-detalle">`;
+  const fechaConv = x => x.fecha ? new Date(String(x.fecha).slice(0,10) + 'T00:00:00').toLocaleDateString('es-AR') : '';
+  let hayConv = false;
   PERIODOS.forEach(p=>{
-    const evsConv=convEventosAlumno(al.id,g,p);
-    if(!evsConv.length)return;
-    const valConv=notaConvivencia(al.id,g,p);const llConv=llamadosConvivencia(al.id,p);
-    html+=`<div style="margin-top:6px"><strong>${p}</strong> — Convivencia: <span class="badge" style="background:${colorValoracion(valConv)};color:#fff">${valConv||'sin registros'}</span> <span style="font-size:12px;color:var(--text2)">${llConv} llamado${llConv===1?'':'s'} de atención</span></div>`;
-    html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Tipo</th><th style="padding:3px 8px">Categoría</th><th style="padding:3px 8px">Descripción</th></tr></thead><tbody>`;
-    evsConv.forEach(e=>{
-      const ti=CONV_TIPOS.find(t=>t.id===e.tipo)||CONV_TIPOS[0];
-      html+=`<tr><td style="padding:3px 8px;font-size:11px">${e.fecha}</td><td style="padding:3px 8px;font-size:11px;color:${ti.color}">${ti.emoji} ${ti.label}</td>
-        <td style="padding:3px 8px;font-size:11px">${escH(e.categoria)}</td><td style="padding:3px 8px;font-size:11px">${escH(e.descripcion||'')}</td></tr>`;
+    const cv = convDeAlumno(al.id, p);
+    if(!cv.faltas.length && !cv.reconocimientos.length) return;
+    hayConv = true;
+    const llP = sumarLlamados(cv.faltas);
+    const valP = notaConvivencia(al.id, g, p) || valorarLlamados(llP);
+    const ajuste = hayAjusteConvivencia(al.id, p)
+      ? ' <span title="Un docente ajustó a mano la valoración de algún eje en Convivencia" style="color:#8a6d2f;font-weight:700">✎</span>' : '';
+    html+=`<div style="margin-top:8px"><strong>${escH(p)}</strong> — <span class="badge" style="background:${colorValoracion(valP)};color:#fff">${escH(valP)}</span>${ajuste}
+      <span style="font-size:12px;color:var(--text2)">${llP} llamado${llP===1?'':'s'} de atención · ${cv.reconocimientos.length} reconocimiento${cv.reconocimientos.length===1?'':'s'}</span></div>`;
+    html+=`<table style="margin:4px 0 8px;font-size:12px"><thead><tr><th style="padding:3px 8px">Fecha</th><th style="padding:3px 8px">Tipo</th><th style="padding:3px 8px">Eje</th><th style="padding:3px 8px">Descripción</th></tr></thead><tbody>`;
+    cv.faltas.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(f=>{
+      const grav = f.gravedad ? f.gravedad.charAt(0).toUpperCase() + f.gravedad.slice(1) : '';
+      html+=`<tr><td style="padding:3px 8px;font-size:11px">${fechaConv(f)}</td>
+        <td style="padding:3px 8px;font-size:11px;color:var(--red)">● Falta ${escH(grav.toLowerCase())}</td>
+        <td style="padding:3px 8px;font-size:11px">${escH(EJES_CONV[f.aspecto] || f.cat || '')}</td>
+        <td style="padding:3px 8px;font-size:11px">${escH(f.texto || f.cat || '')}</td></tr>`;
+    });
+    cv.reconocimientos.slice().sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))).forEach(r=>{
+      html+=`<tr><td style="padding:3px 8px;font-size:11px">${fechaConv(r)}</td>
+        <td style="padding:3px 8px;font-size:11px;color:var(--green)">🌟 Reconocimiento</td>
+        <td style="padding:3px 8px;font-size:11px">${escH(r.virtud_nombre || '')}</td>
+        <td style="padding:3px 8px;font-size:11px">${escH(r.ejemplo || r.detalle || '')}</td></tr>`;
     });
     html+=`</tbody></table>`;
   });
-  const llTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
-  if(!convEventos.filter(e=>e.alumnoId===al.id).length){
-    const ll=llamados[al.id]||0;
-    html+=`<p style="font-size:12px">Llamados de atención registrados (sistema anterior): <strong>${ll}</strong></p>`;
+  if(!hayConv){
+    html+=`<p style="font-size:12px;color:var(--text3)">No hay faltas ni reconocimientos registrados en Convivencia AEC este año.</p>`;
+  } else {
+    html+=`<p style="font-size:11px;color:var(--text3);margin-top:4px">Escala del AEC: 0 a 4 llamados Muy bueno · 5 a 9 Bueno · 10 o más Regular. Una falta leve suma 1 llamado, moderada 2 y grave 3.</p>`;
   }
   html+=`</div></div>`;
 
@@ -3649,16 +4030,19 @@ function renderInformeAlumnoLegacy(el, al){
   if(debilidades.length) html+=`<p style="font-size:13px;margin-bottom:6px">⚠️ <strong>Áreas a reforzar:</strong> ${debilidades.join(', ')} (promedio < 4)</p>`;
   const matsMedia=mats.filter(m=>{const p=promedioAlumnoMatAnual(al.id,m,g);return p!==null&&p>=4&&p<7;});
   if(matsMedia.length) html+=`<p style="font-size:13px;margin-bottom:6px">📈 <strong>En desarrollo:</strong> ${matsMedia.join(', ')} (entre 4 y 7)</p>`;
-  if(ll>1) html+=`<p style="font-size:13px">🔔 El alumno tiene <strong>${ll} llamados de atención</strong>. Se recomienda seguimiento del área de convivencia.</p>`;
-  // Convivencia analysis
-  const negTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').length;
-  const posTotal=convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='positivo').length;
-  if(negTotal>2) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${negTotal} eventos negativos registrados. Se recomienda seguimiento y trabajo con la familia.</p>`;
-  if(posTotal>0) html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${posTotal} evento(s) positivo(s) de convivencia registrado(s).</p>`;
-  // Categorías problemáticas
-  const catProblemas={};convEventos.filter(e=>e.alumnoId===al.id&&e.tipo==='negativo').forEach(e=>{catProblemas[e.categoria]=(catProblemas[e.categoria]||0)+1;});
-  const catList=Object.entries(catProblemas).sort((a,b)=>b[1]-a[1]);
-  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Áreas de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${c} (${n})`).join(', ')}</p>`;
+  // Convivencia (Convivencia AEC, año en curso)
+  if(ll >= 5) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${ll} llamados de atención en el año. Se recomienda seguimiento y trabajo con la familia.</p>`;
+  else if(ll > 0) html+=`<p style="font-size:13px">🔔 <strong>Convivencia:</strong> ${ll} llamado${ll===1?'':'s'} de atención en el año.</p>`;
+  const nRec = cvAno.reconocimientos.length;
+  if(nRec > 0){
+    const virtudes = [...new Set(cvAno.reconocimientos.map(r => r.virtud_nombre).filter(Boolean))];
+    html+=`<p style="font-size:13px">🌟 <strong>Aspectos positivos:</strong> ${nRec} reconocimiento${nRec===1?'':'s'} de Sembrando Virtudes${virtudes.length ? ' (' + escH(virtudes.join(', ')) + ')' : ''}.</p>`;
+  }
+  // Ejes con faltas, de más a menos llamados
+  const porEje = {};
+  cvAno.faltas.forEach(f => { const k = EJES_CONV[f.aspecto] || f.cat || 'Otros'; porEje[k] = (porEje[k] || 0) + (Number(f.equiv) || EQUIV_CONV[f.gravedad] || 1); });
+  const catList = Object.entries(porEje).sort((a,b)=>b[1]-a[1]);
+  if(catList.length) html+=`<p style="font-size:13px">📋 <strong>Áreas de convivencia a trabajar:</strong> ${catList.map(([c,n])=>`${escH(c)} (${n} llamado${n===1?'':'s'})`).join(', ')}</p>`;
   if(!fortalezas.length&&!debilidades.length&&!matsMedia.length) html+=`<p style="font-size:13px;color:var(--text3)">No hay suficientes evaluaciones cargadas para generar un análisis.</p>`;
   html+=`</div>`;
 
@@ -4021,7 +4405,7 @@ function renderPromocion(){
 
   fils.forEach(al=>{
     const nEvals=evaluaciones.filter(e=>Object.keys(e.notas).includes(String(al.id))).length;
-    const nConv=convEventos.filter(e=>e.alumnoId===al.id).length;
+    const cvP=convDeAlumno(al.id, null); const nConv=cvP.faltas.length+cvP.reconocimientos.length;
     html+=`<tr>
       <td><strong>${escH(al.nombre)}</strong></td>
       <td class="center">${nEvals}</td>
@@ -4597,6 +4981,8 @@ async function mostrarAppGEI(){
   // Si el docente estaba viendo un tab prohibido, mandarlo a Cursadas
   if(esDocenteSolo() && ['config','auditoria'].includes(tabActual)) tabActual = 'cursadas';
   showTab(tabActual || 'cursadas');
+  // Mensajería interna: cargar bandeja + tiempo real (no bloquea el resto)
+  msjIniciar();
 }
 
 async function cerrarSesionGEI(){
