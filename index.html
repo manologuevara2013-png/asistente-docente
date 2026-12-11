@@ -258,6 +258,10 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
 .planilla .nro{color:#aab2aa;font-size:10px}
 .planilla-info{padding:7px 12px;font-size:11.5px;color:var(--text2);
   border-bottom:1px solid var(--line);background:#fafbfa}
+/* Aviso de mensajes sin leer (v2026-12-11b) */
+.nav button.tiene-msj{background:#fdecea;color:#a34434;font-weight:700;border-bottom-color:#a34434}
+.badge-msj{display:inline-block;min-width:18px;text-align:center;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800;margin-left:5px;animation:msjLatido 1.6s ease-in-out infinite}
+@keyframes msjLatido{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(163,68,52,.55)}50%{transform:scale(1.15);box-shadow:0 0 0 5px rgba(163,68,52,0)}}
 </style>
 </head>
 <body>
@@ -300,7 +304,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-11</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-11b</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <span class="header-btns">
@@ -314,7 +318,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
 <div class="nav" id="mainNav" style="display:none">
   <button class="active" id="btnTabCursadas" onclick="showTab('cursadas')">📝 Registro de Notas</button>
   <button onclick="showTab('alumnos')">👨‍🎓 Alumnos</button>
-  <button onclick="showTab('docentes')">👩‍🏫 Docentes y mensajes <span id="badgeMensajes" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
+  <button id="btnTabDocentes" onclick="showTab('docentes')">👩‍🏫 Docentes y mensajes <span id="badgeMensajes" class="badge-msj" style="display:none" title="Mensajes sin leer">0</span></button>
   <button onclick="showTab('anecdotario')">📒 Anecdotario</button>
   <button onclick="showTab('informes')">📊 Informes</button>
   <button id="btnTabMisCasosSoe" onclick="showTab('misCasosSoe')" style="display:none">📥 Mis casos SOE <span id="badgeMisCasosSoe" style="display:none;background:#a34434;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">0</span></button>
@@ -3096,7 +3100,10 @@ const msj = {
   disponible: null,             // false si falta correr el SQL
   canal: null,
   timer: null,
-  cargando: false
+  cargando: false,
+  rtOk: false,                  // true cuando el canal de tiempo real quedó suscripto
+  conocidos: null,              // ids ya vistos (para avisar los que llegan por el respaldo)
+  tituloBase: ''
 };
 
 function msjYo(){ return usuarioLog ? String(usuarioLog.id) : ''; }
@@ -3134,6 +3141,7 @@ async function msjIniciar(){
         const m = p.new;
         if(!m || msj.lista.some(x => x.id === m.id)) return;
         msj.lista.unshift(m);
+        if(msj.conocidos) msj.conocidos.add(m.id);
         msjActualizarBadge();
         msjRender();
         if(String(m.remitente_id) !== msjYo() && tabActual !== 'docentes') msjToast(m);
@@ -3145,11 +3153,30 @@ async function msjIniciar(){
         const arr = msj.lecturas[r.mensaje_id] || (msj.lecturas[r.mensaje_id] = []);
         if(!arr.includes(String(r.usuario_id))){ arr.push(String(r.usuario_id)); if(msj.filtro === 'enviados') msjRender(); }
       })
-      .subscribe();
+      .subscribe(status => {
+        msj.rtOk = (status === 'SUBSCRIBED');
+        if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('⚠ Mensajería: tiempo real no disponible (' + status + '), se revisa cada 30 segundos.');
+      });
   } catch(e){ console.warn('⚠ Mensajería sin tiempo real:', e && e.message); }
-  // Respaldo por si el tiempo real se corta: revisar cada 2 minutos
+  // Respaldo por si el tiempo real se corta: cada 30 s si no hay tiempo real, cada 2 min si lo hay
   if(msj.timer) clearInterval(msj.timer);
-  msj.timer = setInterval(() => { if(document.visibilityState === 'visible') msjCargar(); }, 120000);
+  let vueltas = 0;
+  msj.timer = setInterval(() => {
+    vueltas++;
+    if(document.visibilityState !== 'visible') return;
+    if(!msj.rtOk || vueltas % 4 === 0) msjCargar();
+  }, 30000);
+  // Al volver a la pestaña del navegador, revisar enseguida
+  if(!msj.escuchaVisible){
+    msj.escuchaVisible = true;
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && msj.disponible) msjCargar(); });
+  }
+  // Al entrar: si hay mensajes sin leer, avisar aunque esté en otra pestaña
+  const pend = msjNoLeidos();
+  if(pend.length && tabActual !== 'docentes'){
+    msjToast(pend.length === 1 ? pend[0] : { remitente_nombre: 'Mensajes sin leer',
+      texto: 'Tenés ' + pend.length + ' mensajes nuevos en "Docentes y mensajes".' });
+  }
 }
 
 async function msjCargar(manual){
@@ -3168,6 +3195,10 @@ async function msjCargar(manual){
     }
     msj.disponible = true;
     msj.lista = data || [];
+    // Mensajes que aparecieron por el respaldo (sin tiempo real): avisarlos también
+    const primeraVez = !msj.conocidos;
+    const llegados = primeraVez ? [] : msj.lista.filter(m => !msj.conocidos.has(m.id) && String(m.remitente_id) !== msjYo());
+    msj.conocidos = new Set(msj.lista.map(m => m.id));
     msj.leidos = new Set();
     msj.lecturas = {};
     const ids = msj.lista.map(m => m.id);
@@ -3183,6 +3214,10 @@ async function msjCargar(manual){
     }
     msjActualizarBadge();
     msjRender();
+    if(llegados.length && tabActual !== 'docentes'){
+      msjToast(llegados.length === 1 ? llegados[0] : { remitente_nombre: 'Mensajes nuevos',
+        texto: 'Llegaron ' + llegados.length + ' mensajes nuevos en "Docentes y mensajes".' });
+    }
   } catch(e){
     console.error('Error cargando mensajes:', e);
     if(manual) msjAviso('⚠ No se pudieron cargar los mensajes: ' + (e.message || e), false);
@@ -3200,8 +3235,16 @@ function msjActualizarBadge(){
   const b = document.getElementById('badgeMensajes');
   if(!b) return;
   const n = msjNoLeidos().length;
-  b.textContent = n;
+  b.textContent = n > 99 ? '99+' : n;
   b.style.display = n ? 'inline-block' : 'none';
+  const btn = document.getElementById('btnTabDocentes');
+  if(btn){
+    btn.classList.toggle('tiene-msj', n > 0);
+    btn.title = n ? (n === 1 ? 'Tenés 1 mensaje sin leer' : 'Tenés ' + n + ' mensajes sin leer') : '';
+  }
+  // También en la pestaña del navegador: "(3) Asistente Docente GEI…"
+  if(!msj.tituloBase) msj.tituloBase = document.title.replace(/^\(\d+\+?\)\s*/, '');
+  document.title = n ? '(' + (n > 99 ? '99+' : n) + ') 💬 ' + msj.tituloBase : msj.tituloBase;
 }
 
 async function msjMarcarLeidos(lista){
