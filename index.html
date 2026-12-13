@@ -304,7 +304,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2027.5</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2027.6</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <span class="header-btns">
@@ -1629,9 +1629,11 @@ function renderCursadas(){
   // Admin/dir/coord → todas. Titular → todas las del grado (lectura si no da esa materia).
   // Docente de materia → solo las materias que da en ese grado.
   // Psicopedagoga → todas las del grado (lectura total).
-  let mats = Object.keys(aps);
+  // v2027.6: admin/dir/coord ven SOLO las materias del grado (antes veían
+  // los nombres de todos los grados juntos, p. ej. Catequesis de 1°-6° en 7°).
   const materiasPorGrado = window._materiasPorGrado || {};
-  const matsDelGrado = materiasPorGrado[gradoActual] || mats;
+  const matsDelGrado = materiasPorGrado[gradoActual] || Object.keys(aps);
+  let mats = matsDelGrado;
   if(esDocenteSolo() && !esAdminDirCoord()){
     if(soyPsicopedagoga() && misGradosPsicopedagoga().includes(gradoActual)){
       mats = matsDelGrado;                              // ve todas en lectura
