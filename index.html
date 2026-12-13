@@ -304,7 +304,7 @@ body.rol-psicopedagoga .solo-lectura-banner { display: block !important; }
   <div class="logo"><div class="logo-bars"><span></span><span></span><span></span></div>GEI</div>
   <span class="school-label">P276 · FASTA JUAN PABLO II</span>
   <div class="header-right">
-    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-11b</span>
+    <span title="Versión del código publicado. Si no coincide con la que te pasaron, el navegador está mostrando una copia vieja: recargá con Ctrl+F5." style="font-size:10px;color:#fff;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.3px">v2026-12-13</span>
     <span id="headerUsuario" style="font-size:12px;color:#4A6572;font-weight:600"></span>
     <span id="headerConexion" style="font-size:11px;color:#fff;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:12px;font-weight:600">⚪ Conectando...</span>
     <span class="header-btns">
@@ -1100,6 +1100,7 @@ function sv(k,v){try{localStorage.setItem("gei_"+k,JSON.stringify(v));}catch{}}
 
 let alumnos    = ls("alumnos",[]);
 let evaluaciones = ls("evaluaciones",[]); // [{id,materia,grado,periodo,tipo,subtipo,descripcion,fecha,ap,notas:{alId:nota},ausentes:[alId]}]
+let cierresPeriodo = [];  // 2027: notas de cierre + CF + Acreditación desde la view v_cierres_periodo
 let llamados   = ls("llamados",{});
 let docentes   = ls("docentes",[]);    // [{id,nombre,asignaciones:[{materia,grado}]}]
 let docenteACargo = ls("docenteACargo",{}); // {grado: docenteId}
@@ -1367,6 +1368,16 @@ function desgloseABDeAlumno(alId,materia,grado,periodo){
 }
 
 function promedioAlumnoMatPer(alId,materia,grado,periodo){
+  // 2027: CF y Acreditación vienen calculadas desde la view v_cierres_periodo
+  if(periodo === 'Calificación Final'){
+    const v = getCalificacionFinal(alId, materia, grado);
+    return v !== null && v !== undefined ? v : null;
+  }
+  if(periodo === 'Acreditación'){
+    const v = getAcreditacion(alId, materia, grado);
+    return v !== null && v !== undefined ? v : null;
+  }
+  // Para P1, P2 e Intensificación: comportamiento original (promedio de AB de proceso)
   const desglose = desgloseABDeAlumno(alId,materia,grado,periodo);
   const promediosDeAB = Object.values(desglose).map(ab => ab.promedio);
   if(!promediosDeAB.length) return null;
@@ -1382,6 +1393,61 @@ function promedioGeneralAlumno(alId,grado,periodo){
   const vals=mats.map(m=>promedioAlumnoMatPer(alId,m,grado,periodo)).filter(v=>v!==null);
   if(!vals.length)return null;
   return round2(vals.reduce((a,b)=>a+b,0)/vals.length);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2027: CIERRES Y CÁLCULOS OFICIALES DESDE LA VIEW v_cierres_periodo
+// Fuente única de verdad para CF, Acreditación y Estado.
+// ════════════════════════════════════════════════════════════════════════════
+function findCierre(alId, materia, grado){
+  // Normalizar grado para comparación robusta: "7°", "7º grado", "7", etc. → "7"
+  const normG = g => String(g||'').replace(/[^0-9]/g,'');
+  const gBusca = normG(grado);
+  return cierresPeriodo.find(c =>
+    c.alumno_id === alId &&
+    c.materia === materia &&
+    normG(c.grado) === gBusca
+  );
+}
+
+// Función de diagnóstico accesible desde consola para verificar que la view
+// está cargada correctamente y las búsquedas funcionan.
+window.debugCierres = function(grado){
+  grado = grado || '7°';
+  const ng = String(grado).replace(/[^0-9]/g,'');
+  const subset = cierresPeriodo.filter(c => String(c.grado).replace(/[^0-9]/g,'') === ng);
+  console.log(`=== Diagnóstico de cierres para grado ${grado} ===`);
+  console.log(`Total cierres en memoria: ${cierresPeriodo.length}`);
+  console.log(`Cierres de este grado: ${subset.length}`);
+  console.log(`Materias distintas:`, [...new Set(subset.map(c => c.materia))].sort());
+  if(subset.length){
+    const s = subset[0];
+    console.log(`Muestra 1 cierre:`, s);
+    console.log(`Test findCierre con ese alumno/materia/grado:`, findCierre(s.alumno_id, s.materia, grado));
+    console.log(`Test getCalificacionFinal:`, getCalificacionFinal(s.alumno_id, s.materia, grado));
+    console.log(`Test getAcreditacion:`, getAcreditacion(s.alumno_id, s.materia, grado));
+  }
+  return 'OK — resultados arriba';
+};
+function getNotaCierrePeriodo(alId, materia, grado, periodo){
+  const c = findCierre(alId, materia, grado);
+  if(!c) return null;
+  if(periodo === "Primer Período")  return c.p1;
+  if(periodo === "Segundo Período") return c.p2;
+  if(periodo === "Intensificación") return c.intensificacion;
+  return null;
+}
+function getCalificacionFinal(alId, materia, grado){
+  const c = findCierre(alId, materia, grado);
+  return c ? c.calificacion_final : null;
+}
+function getAcreditacion(alId, materia, grado){
+  const c = findCierre(alId, materia, grado);
+  return c ? c.acreditacion : null;
+}
+function getEstado(alId, materia, grado){
+  const c = findCierre(alId, materia, grado);
+  return c ? c.estado : null;
 }
 
 
@@ -2080,6 +2146,13 @@ function abrirCargarNotas(evalId){
       ${(ev.aprendizaje_ids && ev.aprendizaje_ids.length) ? renderAbChips(ev.aprendizaje_ids) : ''}
       <span style="margin-left:auto;font-size:11px;color:var(--text3)">Modificá las notas directamente · Borrá con ✕</span>
     </div>
+    ${puedeEditar ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;padding:10px;border:1.5px dashed var(--pri);border-radius:8px;background:#f5f9ff">
+      <span style="font-size:12px;font-weight:700;color:var(--pri)">📥 Cargar todo el curso desde Excel:</span>
+      <button class="btn btn-outline btn-xs" onclick="descargarPlanillaNotas('${ev.id}')">⬇️ Descargar planilla modelo</button>
+      <label class="btn btn-pri btn-xs" style="cursor:pointer">📂 Subir planilla completada
+        <input type="file" accept=".xlsx,.xls" style="display:none" onchange="subirPlanillaNotas('${ev.id}',this)"></label>
+      <span style="font-size:11px;color:var(--text3);width:100%">Bajá la planilla con la lista del curso, completá Nota o Ausente y subila. Antes de guardar vas a ver una vista previa.</span>
+    </div>` : ''}
     <table><thead><tr>
       <th style="width:35px">Nº</th>
       <th>Alumno/a</th>
@@ -2124,6 +2197,229 @@ function abrirCargarNotas(evalId){
 function cerrarModalNotas(){
   const m=document.getElementById('modalNotas');if(m)m.remove();
   renderEvalList(); renderDesgloseAB(); renderCursadas();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// v2026-12-13 — CARGA DE NOTAS DESDE PLANILLA EXCEL (por evaluación)
+// 1) Descargar planilla modelo con los alumnos del curso
+// 2) El docente completa Nota o Ausente y la sube
+// 3) Vista previa (no coincide / fuera de 0-10 / vacías) → Guardar
+// Las notas se guardan con persistirNota (docente_email = quien sube)
+// ════════════════════════════════════════════════════════════════════════════
+function _normNombre(s){
+  return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .toLowerCase().replace(/[^a-zñ0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function _alumnosDeEval(ev){
+  return alumnos.filter(a=>a.grado===ev.grado).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+}
+
+function descargarPlanillaNotas(evalId){
+  const ev=evaluaciones.find(e=>e.id===evalId);if(!ev)return;
+  const fils=_alumnosDeEval(ev);
+  const rows=[
+    ['PLANILLA DE NOTAS — '+(ev.descripcion||ev.subtipo||'Evaluación')],
+    ['Materia:',ev.materia,'','Grado:',ev.grado],
+    ['Tipo:',ev.subtipo||'','','Fecha:',ev.fecha||''],
+    ['Código evaluación:',String(ev.id),'','(no borrar ni modificar)'],
+    [],
+    ['ID','Nº','Alumno/a','Nota (0-10)','Ausente (poner X)']
+  ];
+  fils.forEach((al,i)=>{
+    const aus=(ev.ausentes||[]).includes(al.id);
+    const n=ev.notas[al.id];
+    const tiene=n!==undefined&&n!==null&&n!=='';
+    rows.push([String(al.id),i+1,al.nombre,(!aus&&tiene)?Number(n):'',aus?'X':'']);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:10,hidden:true},{wch:5},{wch:38},{wch:13},{wch:18}];
+  const wsI=XLSX.utils.aoa_to_sheet([
+    ['INSTRUCCIONES'],
+    ['1. Completá la columna "Nota (0-10)" de cada alumno. Podés usar decimales (ej: 7,5 o 8.25).'],
+    ['2. Si el alumno estuvo ausente, poné una X en la columna "Ausente" y dejá la nota vacía.'],
+    ['3. Si dejás una fila vacía, esa nota no se toca.'],
+    ['4. No cambies los nombres, el orden de las columnas ni el "Código evaluación".'],
+    ['5. Guardá el archivo y subilo en la misma evaluación con "📂 Subir planilla completada".'],
+    ['6. Antes de guardar, la app te muestra una vista previa para revisar.']
+  ]);
+  wsI['!cols']=[{wch:95}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Notas');
+  XLSX.utils.book_append_sheet(wb,wsI,'Instrucciones');
+  const limpio=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'');
+  descargarExcel(wb,`Notas_${limpio(ev.materia)}_${limpio(ev.grado)}_${limpio(ev.descripcion||ev.subtipo).slice(0,30)}_${ev.fecha||''}.xlsx`);
+}
+
+function subirPlanillaNotas(evalId,input){
+  const ev=evaluaciones.find(e=>e.id===evalId);
+  const file=input.files&&input.files[0];
+  if(!ev||!file){input.value='';return;}
+  if(!puedoEditarMateriaEnGrado(ev.materia,ev.grado)){alert('No tenés permiso para cargar notas de esta materia en este grado.');input.value='';return;}
+  if(!/\.(xlsx|xls|csv)$/i.test(file.name)){alert('❌ Subí un archivo Excel (.xlsx o .xls).');input.value='';return;}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const arr=new Uint8Array(e.target.result);
+      if(arr.length>=4&&arr[0]===0x25&&arr[1]===0x50&&arr[2]===0x44&&arr[3]===0x46){alert('❌ Ese archivo es un PDF, no un Excel.');return;}
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const sn=wb.SheetNames.find(n=>/nota/i.test(n))||wb.SheetNames[0];
+      const grid=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+      analizarPlanillaNotas(ev,grid);
+    }catch(err){alert('❌ No se pudo leer el archivo: '+err.message);}
+    finally{input.value='';}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function analizarPlanillaNotas(ev,grid){
+  // ¿La planilla es de otra evaluación?
+  const filaCod=grid.find(r=>/c[oó]digo\s*evaluaci/i.test(String(r[0]||'')));
+  if(filaCod&&String(filaCod[1]||'').trim()&&String(filaCod[1]).trim()!==String(ev.id)){
+    const otra=evaluaciones.find(x=>String(x.id)===String(filaCod[1]).trim());
+    alert('❌ Esta planilla es de OTRA evaluación'+(otra?` (${otra.materia} · ${otra.descripcion||otra.subtipo} · ${otra.fecha})`:'')+'.\nDescargá la planilla modelo de esta evaluación y volvé a intentar.');
+    return;
+  }
+  // Fila de encabezados: la que tiene "alumno" y "nota"
+  const h=grid.findIndex(r=>r.some(c=>/alumno|nombre/i.test(String(c)))&&r.some(c=>/nota/i.test(String(c))));
+  if(h<0){alert('❌ No encontré las columnas "Alumno/a" y "Nota". Usá la planilla modelo (botón ⬇️).');return;}
+  const enc=grid[h].map(c=>String(c).trim());
+  const cId=enc.findIndex(c=>/^id$/i.test(c));
+  const cNom=enc.findIndex(c=>/alumno|nombre/i.test(c));
+  const cNota=enc.findIndex(c=>/nota/i.test(c));
+  const cAus=enc.findIndex(c=>/ausente/i.test(c));
+  const fils=_alumnosDeEval(ev);
+  const porId={};fils.forEach(a=>porId[String(a.id)]=a);
+  const porNom={};fils.forEach(a=>{const k=_normNombre(a.nombre);(porNom[k]=porNom[k]||[]).push(a);});
+  const vistos=new Set();
+  const filas=[];
+  for(let r=h+1;r<grid.length;r++){
+    const f=grid[r]||[];
+    const idTxt=cId>=0?String(f[cId]||'').trim():'';
+    const nom=String(f[cNom]||'').trim();
+    const notaRaw=f[cNota];
+    const ausRaw=cAus>=0?String(f[cAus]||'').trim():'';
+    if(!idTxt&&!nom&&String(notaRaw).trim()==='')continue;
+    const fila={fila:r+1,nombre:nom,notaTxt:String(notaRaw).trim(),estado:'',detalle:''};
+    // Buscar alumno: primero por ID oculto, después por nombre
+    let al=idTxt&&porId[idTxt];
+    if(!al&&nom){const c=porNom[_normNombre(nom)];if(c&&c.length===1)al=c[0];}
+    if(!al){fila.estado='nocoincide';fila.detalle='No está en '+ev.grado;filas.push(fila);continue;}
+    fila.al=al;fila.nombre=al.nombre;
+    if(vistos.has(al.id)){fila.estado='error';fila.detalle='Alumno repetido en la planilla';filas.push(fila);continue;}
+    vistos.add(al.id);
+    // Interpretar nota / ausente
+    let aus=/^(x|si|sí|s|a|aus|ausente)$/i.test(ausRaw);
+    let nota=null;
+    const t=fila.notaTxt;
+    if(/^(a|aus|ausente)$/i.test(t))aus=true;
+    else if(t!==''){
+      const n=typeof notaRaw==='number'?notaRaw:parseFloat(t.replace(',','.'));
+      if(isNaN(n)||!/^\s*\d+([.,]\d+)?\s*$/.test(typeof notaRaw==='number'?String(notaRaw):t)){fila.estado='error';fila.detalle='No es un número';filas.push(fila);continue;}
+      if(n<0||n>10){fila.estado='error';fila.detalle='Fuera de 0 a 10';filas.push(fila);continue;}
+      nota=round2(n);
+    }
+    if(aus&&nota!==null){fila.estado='error';fila.detalle='Tiene nota y X de ausente';filas.push(fila);continue;}
+    const antAus=(ev.ausentes||[]).includes(al.id);
+    const antN=ev.notas[al.id];
+    const antTiene=antN!==undefined&&antN!==null&&antN!=='';
+    fila.anterior=antAus?'Ausente':(antTiene?String(antN):'');
+    fila.ausente=aus;fila.nota=nota;fila.antNota=antTiene?antN:undefined;
+    fila.nueva=aus?'Ausente':(nota!==null?String(nota):'');
+    if(!aus&&nota===null){fila.estado='vacia';fila.detalle='Celda vacía: no se modifica';}
+    else if(aus&&antAus){fila.estado='igual';}
+    else if(!aus&&!antAus&&antTiene&&Number(antN)===nota){fila.estado='igual';}
+    else if(antTiene&&!antAus){fila.estado='modifica';fila.detalle='Reemplaza nota anterior';}
+    else fila.estado='nueva';
+    filas.push(fila);
+  }
+  const faltan=fils.filter(a=>!vistos.has(a.id));
+  mostrarVistaPreviaPlanilla(ev,filas,faltan);
+}
+
+function mostrarVistaPreviaPlanilla(ev,filas,faltan){
+  const cnt=k=>filas.filter(f=>f.estado===k).length;
+  const aGuardar=filas.filter(f=>f.estado==='nueva'||f.estado==='modifica');
+  const nMod=cnt('modifica');
+  window._planillaPend={evalId:ev.id,filas:aGuardar};
+  const est={
+    nueva:['#e8f5e9','#2e7d32','✅ Nueva'],
+    modifica:['#fff3e0','#e65100','✏️ Cambia'],
+    igual:['#f5f5f5','#777','= Sin cambio'],
+    vacia:['#fafafa','#999','○ Vacía'],
+    error:['#ffebee','#c62828','❌ Error'],
+    nocoincide:['#ffebee','#c62828','❓ No coincide']
+  };
+  const orden={error:0,nocoincide:1,modifica:2,nueva:3,vacia:4,igual:5};
+  const lista=[...filas].sort((a,b)=>orden[a.estado]-orden[b.estado]||a.fila-b.fila);
+  const chip=(k,txt)=>`<span style="background:${est[k][0]};color:${est[k][1]};padding:3px 9px;border-radius:10px;font-weight:700;font-size:12px">${txt}</span>`;
+  let html=`<div class="modal-overlay" id="modalPlanillaNotas" style="z-index:1100" onclick="if(event.target===this)this.remove()">
+  <div class="modal" style="max-width:720px"><div class="modal-head"><h3>📋 Vista previa de la planilla</h3><button class="modal-close" onclick="document.getElementById('modalPlanillaNotas').remove()">✕</button></div>
+  <div class="modal-body">
+    <p style="font-size:12px;color:var(--text2);margin-bottom:8px"><strong>${escH(ev.materia)}</strong> · ${escH(ev.grado)} · ${escH(ev.descripcion||ev.subtipo||'')} · ${escH(ev.fecha||'')}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+      ${chip('nueva',cnt('nueva')+' nuevas')} ${chip('modifica',nMod+' cambian')} ${chip('igual',cnt('igual')+' sin cambio')}
+      ${chip('vacia',cnt('vacia')+' vacías')} ${chip('error',cnt('error')+' con error')} ${chip('nocoincide',cnt('nocoincide')+' no coinciden')}
+    </div>
+    ${faltan.length?`<div style="background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px;font-size:12px;margin-bottom:10px">⚠️ <strong>${faltan.length} alumno(s) del curso no están en la planilla</strong> (no se tocan): ${faltan.map(a=>escH(a.nombre)).join(', ')}</div>`:''}
+    ${(cnt('error')+cnt('nocoincide'))?`<div style="background:#ffebee;border:1px solid #ef9a9a;border-radius:6px;padding:8px;font-size:12px;margin-bottom:10px">Las filas con ❌ <strong>no se guardan</strong>. Podés corregirlas en el Excel y volver a subirlo, o cargarlas a mano.</div>`:''}
+    ${nMod?`<div style="background:#fff3e0;border:1px solid #ffcc80;border-radius:6px;padding:8px;font-size:12px;margin-bottom:10px">✏️ Hay ${nMod} nota(s) que reemplazan una nota ya cargada: al guardar te vamos a pedir el motivo (una sola vez).</div>`:''}
+    <div style="max-height:45vh;overflow:auto;border:1px solid var(--border);border-radius:6px">
+    <table><thead><tr><th style="width:45px">Fila</th><th>Alumno/a</th><th class="center" style="width:80px">Antes</th><th class="center" style="width:80px">Planilla</th><th style="width:150px">Estado</th></tr></thead><tbody>
+    ${lista.map(f=>`<tr style="background:${est[f.estado][0]}">
+      <td class="center" style="color:var(--text3)">${f.fila}</td>
+      <td>${escH(f.nombre||'(sin nombre)')}</td>
+      <td class="center">${escH(f.anterior||'—')}</td>
+      <td class="center"><strong>${escH(f.nueva!==undefined?(f.nueva||'—'):(f.notaTxt||'—'))}</strong></td>
+      <td style="color:${est[f.estado][1]};font-size:11px;font-weight:600">${est[f.estado][2]}${f.detalle?`<br><span style="font-weight:400">${escH(f.detalle)}</span>`:''}</td>
+    </tr>`).join('')}
+    </tbody></table></div>
+    <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('modalPlanillaNotas').remove()">Cancelar</button>
+      <button class="btn btn-green" id="btnGuardarPlanilla" ${aGuardar.length?'':'disabled style="opacity:.5;cursor:not-allowed"'} onclick="confirmarPlanillaNotas()">💾 Guardar ${aGuardar.length} nota(s)</button>
+    </div>
+  </div></div></div>`;
+  document.body.insertAdjacentHTML('beforeend',html);
+}
+
+function confirmarPlanillaNotas(){
+  const p=window._planillaPend;if(!p||!p.filas.length)return;
+  const ev=evaluaciones.find(e=>e.id===p.evalId);if(!ev)return;
+  if(!puedoEditarMateriaEnGrado(ev.materia,ev.grado)){alert('No tenés permiso para cargar notas de esta materia en este grado.');return;}
+  const nMod=p.filas.filter(f=>f.estado==='modifica').length;
+  if(nMod){
+    pedirMotivo(`Carga por planilla Excel: ${ev.materia} ${ev.grado} - ${ev.descripcion||ev.subtipo||''} (${nMod} nota(s) reemplazadas)`,
+      (motivo)=>{ registrarCambio(`Carga por planilla Excel (${ev.materia} ${ev.grado})`,motivo); ejecutarPlanillaNotas(ev,p.filas,motivo); });
+  } else {
+    ejecutarPlanillaNotas(ev,p.filas,null);
+  }
+}
+
+async function ejecutarPlanillaNotas(ev,filas,motivo){
+  const btn=document.getElementById('btnGuardarPlanilla');
+  if(btn){btn.disabled=true;btn.style.opacity='.6';}
+  if(motivo) window._ultimoMotivo=motivo;
+  let ok=0;const fallas=[];
+  for(let i=0;i<filas.length;i++){
+    const f=filas[i];
+    if(btn) btn.textContent=`⏳ Guardando ${i+1} de ${filas.length}...`;
+    try{
+      await persistirNota(ev,f.al.id,f.ausente?null:f.nota,f.ausente,f.estado==='modifica',f.antNota,{silencioso:true});
+      ok++;
+    }catch(e){fallas.push(`${f.al.nombre}: ${e.message}`);}
+  }
+  registrarAuditoria({
+    tabla:'notas',operacion:'IMPORT',registro_id:String(ev.id),
+    motivo:motivo||'Carga por planilla Excel',
+    datos_anterior:null,
+    datos_nuevo:{origen:'planilla_excel',materia:ev.materia,grado:ev.grado,guardadas:ok,reemplazadas:filas.filter(f=>f.estado==='modifica').length,fallas:fallas.length}
+  }).catch(()=>{});
+  window._planillaPend=null;
+  const m=document.getElementById('modalPlanillaNotas');if(m)m.remove();
+  renderCursadas();
+  // Refrescar la ventana de notas de la evaluación
+  const mn=document.getElementById('modalNotas');
+  if(mn){mn.remove();abrirCargarNotas(ev.id);}
+  alert(`✅ Se guardaron ${ok} nota(s).`+(fallas.length?`\n\n❌ ${fallas.length} no se pudieron guardar:\n`+fallas.slice(0,10).join('\n'):''));
 }
 
 async function editarEvalCampo(evalId,campo,valor){
@@ -2223,7 +2519,8 @@ async function toggleAusente(evalId, alId, checked){
 
 // Helper central: upsert en notas (INSERT si no existe fila, UPDATE si existe)
 // + opcional registro en notas_historial si esModificacion=true
-async function persistirNota(ev, alId, nuevaNota, ausente, esModificacion, anteriorNota){
+async function persistirNota(ev, alId, nuevaNota, ausente, esModificacion, anteriorNota, opts){
+  const silencioso = !!(opts && opts.silencioso);
   if(!sb) return;
   try {
     const existingId = ev._notaIds && ev._notaIds[alId];
@@ -2238,10 +2535,10 @@ async function persistirNota(ev, alId, nuevaNota, ausente, esModificacion, anter
     let notaIdFinal = existingId;
     if(existingId){
       const { error } = await sb.from('notas').update(payload).eq('id', existingId);
-      if(error){ alert('❌ No se pudo guardar: ' + error.message); return; }
+      if(error){ if(silencioso) throw new Error(error.message); alert('❌ No se pudo guardar: ' + error.message); return; }
     } else {
       const { data, error } = await sb.from('notas').insert(payload).select().single();
-      if(error){ alert('❌ No se pudo guardar: ' + error.message); return; }
+      if(error){ if(silencioso) throw new Error(error.message); alert('❌ No se pudo guardar: ' + error.message); return; }
       notaIdFinal = data.id;
       if(!ev._notaIds) ev._notaIds = {};
       ev._notaIds[alId] = notaIdFinal;
@@ -2268,8 +2565,8 @@ async function persistirNota(ev, alId, nuevaNota, ausente, esModificacion, anter
         motivo:           window._ultimoMotivo || 'Modificación'
       });
     }
-    renderCursadas();
-  } catch(e){ alert('❌ Error: ' + e.message); }
+    if(!silencioso) renderCursadas();
+  } catch(e){ if(silencioso) throw e; alert('❌ Error: ' + e.message); }
 }
 
 // Registra un cambio de nota en public.notas_historial
@@ -5773,6 +6070,24 @@ async function cargarDatosDesdeSupabase(){
         if(!ev._notaIds) ev._notaIds = {};
         ev._notaIds[n.alumno_id] = n.id;
       });
+    }
+
+    // 5.c CIERRES DE PERÍODO desde la view v_cierres_periodo (2027)
+    //     Carga P1/P2/Intensificación/CF/Acreditación/Estado calculados por Supabase.
+    try {
+      const { data: cierresDB, error: errC } = await sb
+        .from('v_cierres_periodo')
+        .select('alumno_id, materia, grado, ano_escolar, p1, p2, intensificacion, calificacion_final, acreditacion, estado');
+      if(errC){
+        console.warn('⚠ No se pudieron leer cierres de período:', errC.message);
+        cierresPeriodo = [];
+      } else {
+        cierresPeriodo = cierresDB || [];
+        console.log(`✓ Cierres de período cargados: ${cierresPeriodo.length}`);
+      }
+    } catch(e){
+      console.warn('⚠ Error cargando v_cierres_periodo:', e.message);
+      cierresPeriodo = [];
     }
 
     // ── Convivencia AEC: faltas y reconocimientos ───────────────────────────
