@@ -6589,12 +6589,33 @@ async function recargarDatos(){
 // SOE — COLABORACIÓN DOCENTE ↔ SOE (derivación + seguimiento)
 // ════════════════════════════════════════════════════════════════════════════
 
+// Áreas pedagógicas — códigos originales preservados para compatibilidad con SOE y Panel Dirección
 const AREAS_SOE = {
-  'academico_psicopedagogico': 'Académico-psicopedagógico',
-  'vocacional': 'Vocacional',
-  'emocional_convivencial': 'Emocional-convivencial',
-  'familia_docentes': 'Familia-docentes'
+  'academico_psicopedagogico': 'Aprendizaje y adaptación de consignas',
+  'vocacional': 'Orientación vocacional',
+  'emocional_convivencial': 'Clima de aula y vínculos',
+  'familia_docentes': 'Coordinación pedagógica con familia'
 };
+
+// Categorías observables en el aula (no clínicas) — se usan como motivo estructurado
+const MOTIVOS_PEDAGOGICOS = {
+  'lectoescritura':      'Dificultad en lectoescritura',
+  'calculo':             'Dificultad en cálculo o matemática',
+  'atencion':            'Atención dispersa o cansancio reiterado',
+  'ritmo':               'Ritmo distinto al grupo',
+  'consignas':           'Dificultad para seguir consignas',
+  'participacion':       'Participación muy escasa o nula',
+  'integracion':         'Dificultad para integrarse al grupo',
+  'conflictos_pares':    'Conflictos reiterados con compañeros',
+  'desempeno_cambio':    'Cambios recientes en el desempeño',
+  'asistencia':          'Ausencias o impuntualidad reiteradas',
+  'adaptacion_material': 'Necesita adaptación de materiales o consignas',
+  'vocacional_dudas':    'Dudas sobre su recorrido vocacional',
+  'otro_pedagogico':     'Otro (pedagógico — describir brevemente)'
+};
+
+// Términos que no corresponden a este canal — se avisa al docente si aparecen
+const TERMINOS_SENSIBLES = /\b(tdah|adhd|autis|asperger|depres|ansied|medicaci|ritalin|concerta|psiquiatr|psicolog|terapi[ao]|diagn[oó]stico|trastorno|abus|violenc|divorci|separaci[oó]n|duelo|fallec|muerte|muri[oó]|alcohol|drog|cutting|autoles)\w*/gi;
 
 const ESTADOS_SOE = {
   'solicitado':  {label: 'Solicitado (pendiente)', color: '#d97706'},
@@ -6627,8 +6648,8 @@ function abrirModalDerivarSOE(alumnoId){
         <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
       </div>
       <div class="modal-body">
-        <div style="background:#fff3e6;border-left:4px solid #d97706;padding:10px 14px;border-radius:4px;margin-bottom:14px;font-size:12px;color:#92400e;line-height:1.5">
-          Esta solicitud llegará a <strong>Dirección y Psicopedagoga</strong>. Verán el alumno, área, motivo y tu nombre. Ellos deciden si abrir un caso formal o cerrarlo. Si lo aceptan, podrás seguir las medidas que compartan desde la tab <strong>"📥 Mis casos SOE"</strong>.
+        <div style="background:#fff3e6;border-left:4px solid #d97706;padding:10px 14px;border-radius:4px;margin-bottom:12px;font-size:12px;color:#92400e;line-height:1.5">
+          Este canal es solo <strong>pedagógico</strong>. No cargues diagnósticos, medicación, situación familiar, salud ni causas que no observes directamente en el aula. Eso lo conversás en persona con la psicopedagoga.
         </div>
 
         <div class="form-row">
@@ -6637,10 +6658,21 @@ function abrirModalDerivarSOE(alumnoId){
         </div>
 
         <div class="form-row">
-          <label>Área sugerida <span style="color:#a34434">*</span></label>
+          <label>Área pedagógica <span style="color:#a34434">*</span></label>
           <select id="derivArea" class="input">
             ${Object.entries(AREAS_SOE).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}
           </select>
+        </div>
+
+        <div class="form-row">
+          <label>¿Qué observás en el aula? <span style="color:#a34434">*</span> <span style="color:#6b7280;font-size:11px">(elegí una o más)</span></label>
+          <div id="derivMotivosCbx" style="display:grid;grid-template-columns:1fr;gap:4px;max-height:180px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:6px;padding:8px">
+            ${Object.entries(MOTIVOS_PEDAGOGICOS).map(([k,v]) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;padding:3px 4px">
+                <input type="checkbox" class="deriv-motivo-cbx" value="${k}">
+                <span>${v}</span>
+              </label>`).join('')}
+          </div>
         </div>
 
         <div class="form-row">
@@ -6653,16 +6685,10 @@ function abrirModalDerivarSOE(alumnoId){
         </div>
 
         <div class="form-row">
-          <label>Motivo observado <span style="color:#a34434">*</span> <span style="color:#6b7280;font-size:11px">(mín. 20 caracteres)</span></label>
-          <textarea id="derivMotivo" class="input" rows="5" placeholder="Describí lo observado en el aula: comportamiento, dificultad, situación familiar conocida, etc. Sé concreto y objetivo."></textarea>
-          <div id="derivMotivoCount" style="font-size:11px;color:#6b7280;text-align:right;margin-top:2px">0 caracteres</div>
-        </div>
-
-        <div class="form-row">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-            <input type="checkbox" id="derivConfidencial" checked>
-            <span>Marcar como confidencial (solo direccion/psicopedagoga)</span>
-          </label>
+          <label>Observación breve en el aula <span style="color:#6b7280;font-size:11px">(opcional, 10–300 caracteres)</span></label>
+          <textarea id="derivMotivo" class="input" rows="4" maxlength="300" placeholder="Ej: 'Le cuesta copiar del pizarrón, pide repetir las consignas'. Factual, observable, sin interpretación clínica."></textarea>
+          <div id="derivMotivoCount" style="font-size:11px;color:#6b7280;text-align:right;margin-top:2px">0 / 300</div>
+          <div id="derivAvisoSensible" style="display:none;background:#fdecea;border-left:3px solid #a34434;padding:7px 10px;border-radius:4px;font-size:11px;color:#7a2a1f;margin-top:6px"></div>
         </div>
 
         <div class="modal-foot">
@@ -6676,10 +6702,20 @@ function abrirModalDerivarSOE(alumnoId){
 
   const txt = overlay.querySelector('#derivMotivo');
   const counter = overlay.querySelector('#derivMotivoCount');
+  const aviso = overlay.querySelector('#derivAvisoSensible');
   txt.addEventListener('input', () => {
-    const n = txt.value.trim().length;
-    counter.textContent = n + ' caracteres' + (n < 20 ? ' (faltan ' + (20-n) + ')' : ' ✓');
-    counter.style.color = n < 20 ? '#a34434' : '#2e5e3f';
+    const n = txt.value.length;
+    counter.textContent = n + ' / 300';
+    counter.style.color = n > 300 ? '#a34434' : '#6b7280';
+    // Detector no bloqueante de términos clínicos/sensibles
+    const matches = txt.value.match(TERMINOS_SENSIBLES);
+    if(matches && matches.length){
+      const uniq = [...new Set(matches.map(m => m.toLowerCase()))].slice(0,5).join(', ');
+      aviso.innerHTML = '⚠ Detectamos términos que no corresponden a este canal: <strong>' + uniq + '</strong>. Reformulá describiendo solo lo observado en el aula. Si necesitás compartir algo clínico, hacelo en persona con la psicopedagoga.';
+      aviso.style.display = 'block';
+    } else {
+      aviso.style.display = 'none';
+    }
   });
 }
 
@@ -6688,17 +6724,31 @@ async function enviarDerivacionSOE(alumnoId){
   if(!al) return;
   const area = document.getElementById('derivArea').value;
   const prioridad = document.getElementById('derivPrioridad').value;
-  const motivo = document.getElementById('derivMotivo').value.trim();
-  const confidencial = document.getElementById('derivConfidencial').checked;
+  const obs = document.getElementById('derivMotivo').value.trim();
+  const motivosSel = Array.from(document.querySelectorAll('.deriv-motivo-cbx:checked')).map(x => x.value);
 
-  if(motivo.length < 20){
-    alert('⚠ El motivo debe tener al menos 20 caracteres.');
+  if(motivosSel.length === 0){
+    alert('⚠ Elegí al menos una observación del aula.');
     return;
+  }
+  if(obs.length > 0 && obs.length < 10){
+    alert('⚠ La observación breve, si la completás, tiene que tener al menos 10 caracteres.');
+    return;
+  }
+  // Bloqueo blando: si hay términos sensibles, confirmar explícitamente
+  const matches = obs.match(TERMINOS_SENSIBLES);
+  if(matches && matches.length){
+    const uniq = [...new Set(matches.map(m => m.toLowerCase()))].join(', ');
+    if(!confirm('La observación contiene términos que no corresponden a este canal (' + uniq + ').\n\n¿Querés enviarla igual? Se recomienda reformular y, si es clínico, hablarlo en persona con la psicopedagoga.')) return;
   }
   if(!sb){
     alert('❌ Sin conexión a Supabase. No se puede derivar.');
     return;
   }
+
+  // Construir motivo estructurado: etiquetas pedagógicas + observación opcional
+  const motivoEstructurado = motivosSel.map(k => '• ' + MOTIVOS_PEDAGOGICOS[k]).join('\n')
+    + (obs ? '\n\nObservación: ' + obs : '');
 
   const btn = document.querySelector('.modal-overlay .btn-pri');
   if(btn){ btn.disabled = true; btn.textContent = '⏳ Enviando...'; }
@@ -6708,10 +6758,10 @@ async function enviarDerivacionSOE(alumnoId){
       alumno_id: alumnoId,
       area: area,
       titulo: `Derivación docente — ${al.nombre}`,
-      motivo_apertura: motivo,
+      motivo_apertura: motivoEstructurado,
       estado: 'solicitado',
       prioridad: prioridad,
-      confidencial: confidencial,
+      confidencial: false,
       abierto_por: usuarioActual.id,
       fecha_apertura: new Date().toISOString()
     }).select().single();
